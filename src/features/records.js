@@ -14,6 +14,7 @@ import { showToast } from "../ui/toast.js";
 import { openConfirmDeleteModal } from "../ui/modal.js";
 import { bindLongPress } from "../ui/gestures.js";
 import { getChartThemeColors } from "../ui/theme.js";
+import { updateSlidingThumb } from "../ui/animations.js";
 
 let strengthChartInstance = null;
 let volumeChartInstance = null;
@@ -183,8 +184,8 @@ export function initRecordsModule(ctx) {
             label: activeVolumeExercise ? `${activeVolumeExercise} 容量 (kg)` : "訓練容量 (kg)",
             data: vData,
             backgroundColor: theme.s1,
-            borderRadius: 6,
-            maxBarThickness: 32
+            borderRadius: 10,
+            maxBarThickness: 30
           }
         ]
       },
@@ -351,6 +352,16 @@ export function initRecordsModule(ctx) {
       }
     }
 
+    const granOrder = ["day", "week", "month"];
+    const granIdx = Math.max(0, granOrder.indexOf(activeGranularity));
+    updateSlidingThumb(document.getElementById("strength-granularity-pills"), granIdx, 3);
+    document.querySelectorAll(".gran-btn").forEach((b) => {
+      const on = b.dataset.gran === activeGranularity;
+      b.className = on
+        ? "gran-btn relative z-10 py-1 rounded-full font-bold text-accent-ink transition-colors"
+        : "gran-btn relative z-10 py-1 rounded-full font-semibold text-muted hover:text-ink transition-colors";
+    });
+
     if (strengthChartInstance) strengthChartInstance.destroy();
     strengthChartInstance = new Chart(c2d, {
       type: "line",
@@ -425,16 +436,15 @@ export function initRecordsModule(ctx) {
 
         if (!isEdit) {
           return `
-            <div data-hist-id="${escapeHtml(log.id)}" class="history-log-card longpress-card ${isLatest ? "border-done/45 bg-elevated" : "border-border-subtle bg-elevated/70"} border rounded-xl p-3.5 space-y-2 cursor-pointer">
+            <div data-hist-id="${escapeHtml(log.id)}" class="history-log-card longpress-card ${isLatest ? "ring-1 ring-done/45 bg-elevated" : "bg-elevated/75"} rounded-2xl p-3.5 space-y-2 cursor-pointer">
               <div class="space-y-1">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                   <div class="flex flex-wrap items-center gap-1.5 tabular-nums">
-                    ${isLatest ? `<span class="px-2 py-0.5 rounded-md gb-pill-done border font-bold text-[10px]">最新</span>` : ""}
+                    ${isLatest ? `<span class="px-2.5 py-0.5 rounded-full gb-pill-done font-bold text-[10px]">最新</span>` : ""}
                     <span class="text-xs font-bold text-ink">${escapeHtml(log.date)}</span>
-                    <span class="px-2 py-0.5 rounded-md gb-pill-accent border text-[10px] font-semibold">容量 ${sessionVol.toLocaleString()} kg</span>
-                    ${log.durationText ? `<span class="px-2 py-0.5 rounded-md gb-pill-done border text-[10px] font-semibold">⏱ ${escapeHtml(log.durationText)}</span>` : ""}
+                    <span class="px-2.5 py-0.5 rounded-full gb-pill-accent text-[10px] font-semibold">容量 ${sessionVol.toLocaleString()} kg</span>
+                    ${log.durationText ? `<span class="px-2.5 py-0.5 rounded-full gb-pill-done text-[10px] font-semibold">${escapeHtml(log.durationText)}</span>` : ""}
                   </div>
-                  <span class="text-[10px] text-muted">長按編輯</span>
                 </div>
                 <div class="text-sm leading-snug">${formatHistoryTitleHtml(log.title)}</div>
               </div>
@@ -671,12 +681,13 @@ export function initRecordsModule(ctx) {
           : "w-1.5 h-1.5 rounded-full bg-border-strong transition-[width,background-color]";
     });
 
+    updateSlidingThumb(document.getElementById("rec-seg-tabs"), activeRecordPage, 2);
     document.querySelectorAll("#rec-seg-tabs [data-rec-tab]").forEach((b, idx) => {
       const isActive = idx === activeRecordPage;
       b.setAttribute("aria-selected", isActive ? "true" : "false");
       b.className = isActive
-        ? "rec-seg-btn min-h-[34px] px-3 py-1 rounded-lg text-xs font-bold bg-elevated text-accent"
-        : "rec-seg-btn min-h-[34px] px-3 py-1 rounded-lg text-xs font-semibold text-muted hover:text-ink";
+        ? "rec-seg-btn relative z-10 min-h-[34px] px-3 py-1 rounded-full text-xs font-bold text-accent-ink transition-colors"
+        : "rec-seg-btn relative z-10 min-h-[34px] px-3 py-1 rounded-full text-xs font-semibold text-muted hover:text-ink transition-colors";
     });
 
     if (activeRecordPage === 0) renderCharts();
@@ -743,8 +754,8 @@ export function initRecordsModule(ctx) {
       document.querySelectorAll(".period-btn").forEach((b) => {
         const on = b.dataset.period === activeStrengthPeriod;
         b.className = on
-          ? "period-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-accent text-accent-ink whitespace-nowrap shrink-0"
-          : "period-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-elevated border border-border-subtle text-muted hover:text-ink whitespace-nowrap shrink-0";
+          ? "period-btn px-3 py-1 rounded-full text-xs font-bold bg-accent text-accent-ink whitespace-nowrap shrink-0"
+          : "period-btn px-3 py-1 rounded-full text-xs font-semibold bg-elevated text-muted hover:text-ink whitespace-nowrap shrink-0";
       });
       const customBox = document.getElementById("strength-custom-range");
       if (activeStrengthPeriod === "custom") {
@@ -765,12 +776,6 @@ export function initRecordsModule(ctx) {
   document.querySelectorAll(".gran-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       activeGranularity = btn.dataset.gran || "day";
-      document.querySelectorAll(".gran-btn").forEach((b) => {
-        const on = b.dataset.gran === activeGranularity;
-        b.className = on
-          ? "gran-btn px-2.5 py-1 rounded-lg font-bold bg-accent text-accent-ink"
-          : "gran-btn px-2.5 py-1 rounded-lg font-semibold text-muted hover:text-ink";
-      });
       renderCharts();
     });
   });
@@ -781,8 +786,8 @@ export function initRecordsModule(ctx) {
       document.querySelectorAll(".part-btn").forEach((b) => {
         const on = b.dataset.part === activeStrengthPart;
         b.className = on
-          ? "part-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-accent text-accent-ink whitespace-nowrap"
-          : "part-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-elevated border border-border-subtle text-muted hover:text-ink whitespace-nowrap";
+          ? "part-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-accent text-accent-ink whitespace-nowrap"
+          : "part-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-elevated text-muted hover:text-ink whitespace-nowrap";
       });
       renderCharts();
     });

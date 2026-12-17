@@ -26,29 +26,28 @@ export function initSettingsModule(ctx) {
     const sysBtn = document.getElementById("theme-system-btn");
     if (!grid) return;
 
-    const currentPref = state.prefs.theme || "carbon";
+    const currentPref = state.prefs.theme || "midnight";
     if (sysBtn) {
       const isSys = currentPref === "system";
       sysBtn.className = isSys
-        ? "min-h-[34px] px-3 py-1 rounded-xl border text-xs font-bold gb-pill-accent"
-        : "min-h-[34px] px-3 py-1 rounded-xl border text-xs font-semibold bg-elevated border-border-strong text-muted hover:text-ink";
+        ? "min-h-[34px] px-3.5 py-1 rounded-full text-xs font-bold gb-pill-accent"
+        : "min-h-[34px] px-3.5 py-1 rounded-full text-xs font-semibold bg-elevated text-muted hover:text-ink";
     }
 
     grid.innerHTML = THEMES.map((t) => {
-      const active = currentPref === t.id;
+      const active = currentPref === t.id || (currentPref === "carbon" && t.id === "midnight");
       const dots = t.swatches
         .map((hex) => `<span class="w-4 h-4 rounded-full border border-black/20" style="background-color:${hex}"></span>`)
         .join("");
       return `
-        <button type="button" data-theme-id="${t.id}" class="theme-card-btn ripple-host text-left p-3 rounded-xl border transition-colors ${
-          active ? "border-accent bg-elevated ring-2 ring-accent/35" : "border-border-subtle bg-elevated/60 hover:bg-elevated"
+        <button type="button" data-theme-id="${t.id}" class="theme-card-btn ripple-host text-left p-3.5 rounded-2xl transition-all ${
+          active ? "bg-elevated ring-2 ring-accent" : "bg-elevated/60 hover:bg-elevated"
         }">
           <div class="flex items-center justify-between gap-1.5">
             <span class="text-xs font-bold text-ink truncate">${escapeHtml(t.name)}</span>
             ${active ? `<span class="w-2 h-2 rounded-full bg-accent shrink-0"></span>` : ""}
           </div>
-          <div class="text-[11px] text-muted mt-0.5 truncate">${escapeHtml(t.desc)}</div>
-          <div class="flex items-center gap-1.5 mt-2">${dots}</div>
+          <div class="flex items-center gap-1.5 mt-2.5">${dots}</div>
         </button>
       `;
     }).join("");
@@ -134,7 +133,7 @@ export function initSettingsModule(ctx) {
     if (!wrap) return;
     wrap.innerHTML = ROUTINE_PRESET_PACKS.map(
       (pack) => `
-      <button type="button" data-pack-id="${pack.id}" class="settings-pack-btn ripple-host text-left p-2.5 rounded-xl bg-surface hover:bg-border-subtle border border-border-subtle">
+      <button type="button" data-pack-id="${pack.id}" class="settings-pack-btn ripple-host text-left p-3 rounded-2xl bg-surface hover:opacity-90">
         <div class="text-xs font-bold text-ink">${escapeHtml(pack.name)}</div>
         <div class="text-[10px] text-muted mt-0.5">${escapeHtml(pack.badge)}</div>
       </button>

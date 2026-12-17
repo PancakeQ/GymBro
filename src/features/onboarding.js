@@ -16,14 +16,14 @@ export function initOnboardingModule(ctx) {
     packListEl.innerHTML = ROUTINE_PRESET_PACKS.map((p) => {
       const active = p.id === selectedPackId;
       return `
-        <button type="button" data-ob-pack="${p.id}" class="ob-pack-opt w-full text-left px-3 py-2.5 rounded-xl border flex items-center justify-between gap-2 ${
-          active ? "gb-pill-accent border" : "bg-elevated border-border-subtle text-ink"
+        <button type="button" data-ob-pack="${p.id}" class="ob-pack-opt w-full text-left px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-2 ${
+          active ? "gb-pill-accent ring-1 ring-accent/50" : "bg-elevated text-ink"
         }">
           <div class="min-w-0">
             <div class="font-bold text-xs text-ink">${escapeHtml(p.name)}</div>
             <div class="text-[11px] text-muted truncate">${escapeHtml(p.desc)}</div>
           </div>
-          <span class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-surface border border-border-subtle text-muted shrink-0">${escapeHtml(p.badge)}</span>
+          <span class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-surface text-muted shrink-0">${escapeHtml(p.badge)}</span>
         </button>
       `;
     }).join("");

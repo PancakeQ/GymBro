@@ -4,7 +4,8 @@ import "./styles/app.css";
 import { createInitialAppState } from "./core/storage.js";
 import { getTodayISO } from "./core/metrics.js";
 import { applyTheme, onThemeChange } from "./ui/theme.js";
-import { initDelegatedRipple } from "./ui/gestures.js";
+import { initDelegatedRipple, initSheetDragDismiss } from "./ui/gestures.js";
+import { hydrateStaticIcons, setBottomNavIcons } from "./ui/icons.js";
 import { initWorkoutModule } from "./features/workout.js";
 import { initBodyModule } from "./features/body.js";
 import { initRecordsModule } from "./features/records.js";
@@ -13,9 +14,12 @@ import { initSettingsModule } from "./features/settings.js";
 import { initOnboardingModule } from "./features/onboarding.js";
 
 function bootstrap() {
+  hydrateStaticIcons();
   initDelegatedRipple();
+  initSheetDragDismiss();
+
   const state = createInitialAppState();
-  applyTheme(state.prefs.theme || "carbon");
+  applyTheme(state.prefs.theme || "midnight");
 
   const todayISO = getTodayISO();
   const tdEl = document.getElementById("today-date");
@@ -62,16 +66,19 @@ function bootstrap() {
     document.querySelectorAll(".desktop-tab-btn").forEach((btn) => {
       const on = btn.dataset.tab === tab;
       btn.className = on
-        ? "desktop-tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap bg-accent text-accent-ink"
-        : "desktop-tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap bg-surface text-muted hover:text-ink";
+        ? "desktop-tab-btn px-4 py-2 rounded-full text-xs sm:text-sm font-bold whitespace-nowrap bg-accent text-accent-ink"
+        : "desktop-tab-btn px-4 py-2 rounded-full text-xs sm:text-sm font-medium whitespace-nowrap bg-surface text-muted hover:text-ink";
     });
 
     document.querySelectorAll(".mob-tab-btn").forEach((btn) => {
       const on = btn.dataset.mobTab === tab;
       btn.className = on
-        ? "mob-tab-btn mob-tab-active flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-accent"
-        : "mob-tab-btn flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-muted";
+        ? "mob-tab-btn mob-tab-active flex flex-col items-center justify-center gap-0.5 py-1 rounded-2xl text-accent"
+        : "mob-tab-btn flex flex-col items-center justify-center gap-0.5 py-1 rounded-2xl text-muted";
+      const label = btn.querySelector("span:last-child");
+      if (label) label.className = on ? "text-[10px] font-bold" : "text-[10px] font-medium";
     });
+    setBottomNavIcons(tab);
 
     if (tab === "body") bodyMod?.renderBodySection();
     if (tab === "records") recordsMod?.setRecordPage(recordsMod.getActiveRecordPage());
@@ -155,13 +162,14 @@ function bootstrap() {
   document.getElementById("open-settings-btn")?.addEventListener("click", () => switchTab("settings"));
   document.getElementById("settings-back-btn")?.addEventListener("click", () => switchTab(lastNonSettingsTab || "today"));
 
-  // Re-render charts whenever theme resolves dynamically (e.g. system dark/light change)
+  // Re-render charts whenever theme resolves dynamically
   onThemeChange(() => {
     if (!document.getElementById("section-body")?.classList.contains("hidden")) bodyMod.renderBodyChart();
     if (!document.getElementById("section-records")?.classList.contains("hidden")) recordsMod.renderCharts();
   });
 
   // Initial Renders
+  setBottomNavIcons("today");
   workoutMod.renderTodayPage();
   workoutMod.renderWorkoutSessionUI();
   if (workoutMod.isRestActive()) workoutMod.renderRestTimerUI();

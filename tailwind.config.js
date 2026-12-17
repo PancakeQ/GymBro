@@ -16,6 +16,8 @@ export default {
         muted: "var(--gb-muted)",
         accent: "var(--gb-accent)",
         "accent-ink": "var(--gb-accent-ink)",
+        highlight: "var(--gb-highlight)",
+        "highlight-ink": "var(--gb-highlight-ink)",
         done: "var(--gb-done)",
         "done-ink": "var(--gb-done-ink)",
         warn: "var(--gb-warn)",

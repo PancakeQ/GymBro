@@ -22,18 +22,18 @@ export function getHealthRangesForGender(gender) {
 function getBodyFatAdvice(fatPct, gender) {
   const r = getHealthRangesForGender(gender);
   if (isNaN(fatPct)) {
-    return { text: `健康範圍 ${r.fatMin}–${r.fatMax}%`, cls: "text-[11px] text-muted mt-1 leading-snug" };
+    return { text: `${r.fatMin}–${r.fatMax}%`, cls: "text-[11px] text-muted mt-1" };
   }
   if (fatPct < r.fatMin) {
-    return { text: `偏低（健康範圍 ${r.fatMin}–${r.fatMax}%）`, cls: "text-[11px] text-accent mt-1 leading-snug" };
+    return { text: `偏低 · ${r.fatMin}–${r.fatMax}%`, cls: "text-[11px] text-accent mt-1" };
   }
   if (fatPct <= r.fatMax) {
-    return { text: `標準健康（${r.fatMin}–${r.fatMax}%）`, cls: "text-[11px] text-done mt-1 leading-snug" };
+    return { text: `標準 · ${r.fatMin}–${r.fatMax}%`, cls: "text-[11px] text-done mt-1" };
   }
   if (fatPct <= r.fatHigh) {
-    return { text: `略偏高（健康 ${r.fatMin}–${r.fatMax}%），建議 Recomp`, cls: "text-[11px] text-warn mt-1 leading-snug" };
+    return { text: `略高 · ${r.fatMin}–${r.fatMax}%`, cls: "text-[11px] text-warn mt-1" };
   }
-  return { text: `偏高（>${r.fatHigh}%），建議熱量赤字＋規律重訓`, cls: "text-[11px] text-danger mt-1 leading-snug" };
+  return { text: `偏高 · >${r.fatHigh}%`, cls: "text-[11px] text-danger mt-1" };
 }
 
 export function initBodyModule(ctx) {
@@ -47,11 +47,11 @@ export function initBodyModule(ctx) {
     if (alreadyLogged) {
       btn.disabled = true;
       btn.textContent = "此日已記錄";
-      btn.className = "min-h-[44px] px-5 py-2 rounded-xl bg-elevated border border-border-subtle text-muted text-xs sm:text-sm font-semibold cursor-not-allowed opacity-70";
+      btn.className = "min-h-[44px] px-5 py-2 rounded-full bg-elevated text-muted text-xs sm:text-sm font-semibold cursor-not-allowed opacity-70";
     } else {
       btn.disabled = false;
       btn.textContent = "儲存體態";
-      btn.className = "ripple-host min-h-[44px] px-5 py-2 rounded-xl bg-accent text-accent-ink text-xs sm:text-sm font-bold";
+      btn.className = "ripple-host gb-cta-primary min-h-[44px] px-5 py-2 rounded-full text-xs sm:text-sm font-bold";
     }
   }
 
@@ -199,14 +199,14 @@ export function initBodyModule(ctx) {
       if (!isNaN(v)) {
         document.getElementById("kpi-body-visceral").textContent = `${v}`;
         document.getElementById("kpi-body-visceral-status").textContent =
-          v <= hr.visceralMax ? `標準健康（1–${hr.visceralMax}）` : v <= hr.visceralHigh ? "偏高，建議持續減脂" : "過高，需積極控制";
+          v <= hr.visceralMax ? `標準 · 1–${hr.visceralMax}` : v <= hr.visceralHigh ? "偏高" : "過高";
       } else {
         document.getElementById("kpi-body-visceral").textContent = "--";
-        document.getElementById("kpi-body-visceral-status").textContent = `建議範圍 1–${hr.visceralMax}`;
+        document.getElementById("kpi-body-visceral-status").textContent = `1–${hr.visceralMax}`;
       }
     } else {
       document.getElementById("kpi-body-weight").textContent = "-- kg";
-      document.getElementById("kpi-body-weight-diff").textContent = "尚無紀錄";
+      document.getElementById("kpi-body-weight-diff").textContent = "";
       document.getElementById("kpi-body-fat").textContent = "-- %";
       document.getElementById("kpi-body-lean").textContent = "-- / --";
       document.getElementById("kpi-body-fat-diff").textContent = "";
@@ -217,12 +217,12 @@ export function initBodyModule(ctx) {
         adviceEl.textContent = adv.text;
         adviceEl.className = adv.cls;
       }
-      document.getElementById("kpi-body-visceral-status").textContent = `建議範圍 1–${hr.visceralMax}`;
+      document.getElementById("kpi-body-visceral-status").textContent = `1–${hr.visceralMax}`;
     }
 
     const tableEl = document.getElementById("body-log-table");
     if (!state.bodyLogs.length) {
-      tableEl.innerHTML = `<div class="text-muted py-3 text-center">尚無體態紀錄，請在上方輸入今日數據。</div>`;
+      tableEl.innerHTML = `<div class="text-muted py-3 text-center">尚無紀錄</div>`;
     } else {
       const indexed = state.bodyLogs
         .map((item, realIdx) => ({ item, realIdx }))
@@ -233,7 +233,7 @@ export function initBodyModule(ctx) {
           const isEdit = editingBodyIdx === realIdx && bodyDraft;
           if (!isEdit) {
             return `
-              <div data-body-idx="${realIdx}" class="body-log-card longpress-card flex flex-wrap items-center justify-between gap-2 bg-elevated border border-border-subtle rounded-xl px-3.5 py-2.5 cursor-pointer">
+              <div data-body-idx="${realIdx}" class="body-log-card longpress-card flex flex-wrap items-center justify-between gap-2 gb-tile px-3.5 py-2.5 cursor-pointer">
                 <div class="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
                   <span class="font-bold text-ink">${escapeHtml(item.date)}</span>
                   <span class="text-done font-bold">${escapeHtml(item.weight)} kg</span>
@@ -243,7 +243,6 @@ export function initBodyModule(ctx) {
                   <span class="text-muted">腰圍 ${item.waist ? escapeHtml(item.waist) + "cm" : "--"}</span>
                   ${item.note ? `<span class="text-muted italic">${escapeHtml(item.note)}</span>` : ""}
                 </div>
-                <span class="text-[10px] text-muted shrink-0">長按編輯</span>
               </div>
             `;
           }
@@ -399,8 +398,8 @@ export function initBodyModule(ctx) {
       document.querySelectorAll(".body-metric-btn").forEach((b) => {
         const on = b.dataset.bodyMetric === activeBodyMetric;
         b.className = on
-          ? "body-metric-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-accent text-accent-ink whitespace-nowrap shrink-0"
-          : "body-metric-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-elevated border border-border-subtle text-muted hover:text-ink whitespace-nowrap shrink-0";
+          ? "body-metric-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-accent text-accent-ink whitespace-nowrap shrink-0"
+          : "body-metric-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-elevated text-muted hover:text-ink whitespace-nowrap shrink-0";
       });
       renderBodyChart();
     });
@@ -412,8 +411,8 @@ export function initBodyModule(ctx) {
       document.querySelectorAll(".body-period-btn").forEach((b) => {
         const on = b.dataset.bodyPeriod === activeBodyPeriod;
         b.className = on
-          ? "body-period-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-accent text-accent-ink whitespace-nowrap"
-          : "body-period-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-elevated border border-border-subtle text-muted hover:text-ink whitespace-nowrap";
+          ? "body-period-btn px-3 py-1 rounded-full text-[11px] font-bold bg-accent text-accent-ink whitespace-nowrap"
+          : "body-period-btn px-3 py-1 rounded-full text-[11px] font-semibold bg-elevated text-muted hover:text-ink whitespace-nowrap";
       });
       renderBodyChart();
     });

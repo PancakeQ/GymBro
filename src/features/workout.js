@@ -20,6 +20,8 @@ import {
 } from "../core/metrics.js";
 import { showToast } from "../ui/toast.js";
 import { bindLongPress } from "../ui/gestures.js";
+import { iconHtml } from "../ui/icons.js";
+import { animateNumber, triggerHaptic } from "../ui/animations.js";
 import {
   WEIGHT_TIER_META,
   getRepsWheelOptions,
@@ -309,13 +311,17 @@ export function initWorkoutModule(ctx) {
               ? `${v.rawVol.toLocaleString()} lbs (約 ${v.kgVol.toLocaleString()} kg · ${v.doneCount}組)`
               : `${v.kgVol.toLocaleString()} kg (${v.doneCount}組 · ${v.totalReps}下)`;
         } else {
-          el.textContent = "0 kg（勾選組別後計入）";
+          el.textContent = "0 kg";
         }
       }
     });
 
     const totalEl = document.getElementById("today-total-volume");
-    if (totalEl) totalEl.textContent = `${totalKg.toLocaleString()} kg`;
+    if (totalEl) {
+      animateNumber(totalEl, totalKg, {
+        format: (v) => `${Math.round(v).toLocaleString()} kg`
+      });
+    }
 
     const refEl = document.getElementById("today-last-volume-ref");
     if (refEl) {
@@ -324,7 +330,7 @@ export function initWorkoutModule(ctx) {
         const diff = totalKg - lastRef.totalKg;
         const diffCls = diff >= 0 ? "text-done" : "text-warn";
         const diffText = `${diff >= 0 ? "+" : ""}${diff.toLocaleString()} kg`;
-        refEl.innerHTML = `上次參考：${lastRef.totalKg.toLocaleString()} kg（${escapeHtml(lastRef.date)}） <span class="${diffCls} font-semibold">${diffText}</span>`;
+        refEl.innerHTML = `上次 ${lastRef.totalKg.toLocaleString()} kg <span class="${diffCls} font-semibold">(${diffText})</span>`;
       } else {
         refEl.textContent = "上次：尚無紀錄";
       }
@@ -361,15 +367,15 @@ export function initWorkoutModule(ctx) {
             const cnt = counts[c.key] || 0;
             const isCurrent = todayDay === c.key;
             const cls = isCurrent
-              ? "bg-accent border-accent text-accent-ink shadow-card"
-              : "bg-elevated border-border-subtle text-ink hover:border-border-strong";
+              ? "bg-accent text-accent-ink shadow-card"
+              : "bg-elevated text-ink hover:opacity-90";
             const badgeCls = isCurrent
               ? "bg-black/15 text-accent-ink"
               : cnt > 0
               ? "gb-pill-done"
               : "bg-surface text-muted";
             return `
-              <button type="button" data-today-day="${escapeHtml(c.key)}" class="today-pill-btn ripple-host longpress-card shrink-0 whitespace-nowrap border ${cls} rounded-xl px-3.5 py-1.5 text-xs font-bold flex items-center">
+              <button type="button" data-today-day="${escapeHtml(c.key)}" class="today-pill-btn ripple-host longpress-card shrink-0 whitespace-nowrap ${cls} rounded-full px-3.5 py-1.5 text-xs font-bold flex items-center">
                 <span>${escapeHtml(c.short)}</span>
                 <span class="ml-1.5 px-1.5 py-0.5 rounded-full text-[10px] tabular-nums ${badgeCls}">${cnt}</span>
               </button>
@@ -377,8 +383,8 @@ export function initWorkoutModule(ctx) {
           })
           .join("") +
         `
-        <button id="today-add-combo-btn" type="button" class="ripple-host shrink-0 whitespace-nowrap border border-dashed border-accent/60 gb-pill-accent rounded-xl px-2.5 py-1.5 text-xs font-bold flex items-center justify-center" title="新增訓練課表">
-          <svg class="w-4 h-4" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        <button id="today-add-combo-btn" type="button" class="ripple-host shrink-0 whitespace-nowrap gb-pill-accent rounded-full w-8 h-8 text-xs font-bold flex items-center justify-center" title="新增訓練課表">
+          ${iconHtml("plus", "w-4 h-4")}
         </button>
       `;
 
@@ -441,7 +447,7 @@ export function initWorkoutModule(ctx) {
     if (!listEl) return;
 
     if (!todayPlanItems.length) {
-      listEl.innerHTML = `<div class="bg-surface border border-dashed border-border-strong rounded-2xl p-6 text-center text-xs text-muted">此課表目前沒有動作，請點擊右上角「+」加入訓練動作。</div>`;
+      listEl.innerHTML = `<div class="gb-card p-6 text-center text-xs text-muted">此課表尚無動作</div>`;
     } else {
       const repsWheelOpts = getRepsWheelOptions();
       listEl.innerHTML = todayPlanItems
@@ -456,41 +462,44 @@ export function initWorkoutModule(ctx) {
           const allSetsDone = rows.length > 0 && doneSetsCount === rows.length;
           item.done = allSetsDone;
 
-          const cardBorder = isEditing
-            ? "border-accent ring-2 ring-accent/30 bg-surface"
+          const cardRing = isEditing
+            ? "ring-2 ring-accent/50"
             : allSetsDone
-            ? "border-done/50 bg-surface"
+            ? "ring-1 ring-done/40"
             : isExpanded
-            ? "border-accent/55 bg-surface"
-            : "border-border-subtle bg-surface";
+            ? "ring-1 ring-accent/35"
+            : "";
 
           const isLocked = allSetsDone && !item.unlockedForEdit;
 
           if (!isExpanded) {
             return `
-              <div data-card-idx="${idx}" data-collapsed="true" data-locked="${isLocked ? "true" : "false"}" data-swipe-open="false" class="today-ex-card longpress-card relative rounded-2xl overflow-hidden select-none shadow-card">
-                <div class="swipe-delete-bg absolute inset-[1px] rounded-2xl bg-danger opacity-0 flex items-center justify-start pl-3.5 transition-colors duration-150">
-                  <button type="button" data-swipe-del-idx="${idx}" class="swipe-del-btn flex items-center gap-1.5 text-danger-ink font-semibold text-xs px-2.5 py-1.5 rounded-xl bg-black/20">
-                    <svg class="w-4 h-4 shrink-0" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+              <div data-card-idx="${idx}" data-collapsed="true" data-locked="${isLocked ? "true" : "false"}" data-swipe-open="false" class="today-ex-card longpress-card relative rounded-[24px] overflow-hidden select-none shadow-card">
+                <div class="swipe-delete-bg absolute inset-[1px] rounded-[24px] bg-danger opacity-0 flex items-center justify-start pl-3.5 transition-colors duration-150">
+                  <button type="button" data-swipe-del-idx="${idx}" class="swipe-del-btn flex items-center gap-1.5 text-danger-ink font-semibold text-xs px-3 py-1.5 rounded-full bg-black/20">
+                    ${iconHtml("trash", "w-4 h-4")}
                     <span class="swipe-del-label">刪除</span>
                   </button>
                 </div>
-                <div class="swipe-card-front relative z-10 border ${cardBorder} rounded-2xl px-4 py-3 transition-transform duration-200 cursor-pointer touch-pan-y">
+                <div class="swipe-card-front relative z-10 gb-card ${cardRing} px-4 py-3.5 transition-transform duration-200 cursor-pointer touch-pan-y">
                   <div class="flex items-center justify-between gap-2">
                     <div class="flex items-center gap-2.5 flex-1 min-w-0">
-                      <span data-drag-handle="${idx}" class="drag-handle px-1.5 py-1 rounded text-muted hover:text-ink cursor-grab active:cursor-grabbing select-none text-sm leading-none touch-none shrink-0" title="按住上下拖拉排序">⋮⋮</span>
-                      <div class="flex flex-col items-start gap-1 min-w-0">
+                      <span data-drag-handle="${idx}" class="drag-handle px-1 py-1 rounded-lg text-muted hover:text-ink cursor-grab active:cursor-grabbing select-none touch-none shrink-0" title="拖拉排序">${iconHtml("drag", "w-4 h-4")}</span>
+                      <span class="w-9 h-9 rounded-2xl flex items-center justify-center shrink-0 ${allSetsDone ? "gb-pill-done" : "gb-pill-accent"}">
+                        ${iconHtml("nav-today", "w-4 h-4")}
+                      </span>
+                      <div class="flex flex-col items-start gap-0.5 min-w-0">
                         <span class="text-sm sm:text-base font-bold truncate max-w-full ${allSetsDone ? "text-done" : "text-ink"}">${escapeHtml(item.name)}</span>
-                        <span class="px-2 py-0.5 rounded-md bg-elevated border border-border-subtle text-muted text-[10px] max-w-[170px] truncate">${escapeHtml(eqLabel)}</span>
+                        <span class="text-muted text-[11px] max-w-[190px] truncate">${escapeHtml(item.cat)} · ${escapeHtml(eqLabel)}</span>
                       </div>
                     </div>
                     <div class="flex items-center gap-2 shrink-0">
-                      <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold tabular-nums ${allSetsDone ? "gb-pill-done border" : "bg-elevated text-muted border border-border-subtle"}">
-                        ${isLocked ? `<svg class="w-3 h-3 shrink-0" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>` : ""}
-                        <span>${allSetsDone ? "已完成" : `${doneSetsCount}/${rows.length} 組`}</span>
+                      <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold tabular-nums ${allSetsDone ? "gb-pill-done" : "bg-elevated text-ink"}">
+                        ${isLocked ? iconHtml("lock", "w-3 h-3") : ""}
+                        <span>${allSetsDone ? "已完成" : `${doneSetsCount}/${rows.length}`}</span>
                       </span>
-                      <span class="w-6 h-6 rounded-lg bg-elevated border border-border-subtle text-muted flex items-center justify-center">
-                        <svg class="w-3.5 h-3.5" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                      <span class="w-7 h-7 rounded-full bg-elevated text-muted flex items-center justify-center">
+                        ${iconHtml("chevron-down", "w-3.5 h-3.5")}
                       </span>
                     </div>
                   </div>
@@ -508,9 +517,9 @@ export function initWorkoutModule(ctx) {
               const isNewSet = justAddedSetKey === `${idx}-${sIdx}`;
               const rowLocked = isLocked || !!row.done;
               return `
-                <div data-set-row-idx="${sIdx}" data-row-locked="${rowLocked ? "true" : "false"}" class="set-row-item ${isNewSet ? "set-row-enter" : ""} grid grid-cols-12 items-center gap-1.5 px-1.5 py-1.5 rounded-xl border ${row.done ? "gb-pill-done" : "bg-elevated/70 border-border-subtle"}">
+                <div data-set-row-idx="${sIdx}" data-row-locked="${rowLocked ? "true" : "false"}" class="set-row-item ${isNewSet ? "set-row-enter" : ""} grid grid-cols-12 items-center gap-1.5 px-2 py-2 rounded-2xl ${row.done ? "gb-pill-done" : "bg-elevated/75"}">
                   <div class="col-span-2 flex items-center justify-center">
-                    <span class="w-7 h-7 rounded-lg border text-xs font-bold tabular-nums flex items-center justify-center ${row.done ? "gb-pill-done" : "bg-surface border-border-subtle text-muted"}">${sIdx + 1}</span>
+                    <span class="w-7 h-7 rounded-full text-xs font-bold tabular-nums flex items-center justify-center ${row.done ? "bg-done text-done-ink" : "bg-surface text-muted"}">${sIdx + 1}</span>
                   </div>
                   <div class="col-span-4 flex items-center justify-center">
                     ${renderWheelPicker("weight", idx, sIdx, row.weight, weightOpts, item.unit, rowLocked)}
@@ -519,8 +528,8 @@ export function initWorkoutModule(ctx) {
                     ${renderWheelPicker("reps", idx, sIdx, row.reps, repsWheelOpts, "次", rowLocked)}
                   </div>
                   <div class="col-span-2 flex items-center justify-center">
-                    <button type="button" data-idx="${idx}" data-set-idx="${sIdx}" ${isLocked ? "disabled" : ""} aria-label="${row.done ? `取消完成第 ${sIdx + 1} 組` : `完成第 ${sIdx + 1} 組`}" aria-pressed="${row.done ? "true" : "false"}" class="today-set-done-btn w-11 h-11 rounded-full border flex items-center justify-center ${justCheckedSetKey === `${idx}-${sIdx}` ? "check-just-done" : ""} ${isLocked ? "opacity-60 cursor-not-allowed" : ""} ${row.done ? "bg-done border-done text-done-ink" : "bg-elevated border-border-strong text-muted hover:border-accent hover:text-ink"}">
-                      <svg class="w-5 h-5" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                    <button type="button" data-idx="${idx}" data-set-idx="${sIdx}" ${isLocked ? "disabled" : ""} aria-label="${row.done ? `取消完成第 ${sIdx + 1} 組` : `完成第 ${sIdx + 1} 組`}" aria-pressed="${row.done ? "true" : "false"}" class="today-set-done-btn w-10 h-10 rounded-full flex items-center justify-center ${justCheckedSetKey === `${idx}-${sIdx}` ? "check-just-done" : ""} ${isLocked ? "opacity-60 cursor-not-allowed" : ""} ${row.done ? "bg-done text-done-ink" : "bg-surface text-muted hover:text-ink"}">
+                      ${iconHtml("check", "w-4 h-4")}
                     </button>
                   </div>
                 </div>
@@ -530,16 +539,16 @@ export function initWorkoutModule(ctx) {
 
           const isJustExpanded = justExpandedIdx === idx;
           return `
-            <div data-card-idx="${idx}" data-collapsed="false" data-locked="${isLocked ? "true" : "false"}" class="today-ex-card ${isJustExpanded ? "card-expand-anim card-animating-guard" : ""} border ${cardBorder} rounded-2xl p-4 space-y-3 select-none shadow-card">
+            <div data-card-idx="${idx}" data-collapsed="false" data-locked="${isLocked ? "true" : "false"}" class="today-ex-card ${isJustExpanded ? "card-expand-anim card-animating-guard" : ""} gb-card ${cardRing} p-4 space-y-3 select-none">
               ${
                 isLocked
                   ? `
-                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl gb-pill-done border text-xs font-medium">
+                <div class="flex items-center justify-between gap-2 px-3.5 py-2 rounded-2xl gb-pill-done text-xs font-semibold">
                   <div class="flex items-center gap-2 min-w-0">
-                    <svg class="w-4 h-4 shrink-0" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                    <span class="truncate">已鎖定（長按或點右側解鎖）</span>
+                    ${iconHtml("lock", "w-4 h-4")}
+                    <span class="truncate">已鎖定</span>
                   </div>
-                  <button data-unlock-idx="${idx}" type="button" class="today-unlock-btn min-h-[34px] px-3 rounded-lg bg-surface border border-done/45 text-done text-xs font-bold whitespace-nowrap shrink-0">解鎖</button>
+                  <button data-unlock-idx="${idx}" type="button" class="today-unlock-btn min-h-[32px] px-3 rounded-full bg-surface text-done text-xs font-bold whitespace-nowrap shrink-0">解鎖</button>
                 </div>
               `
                   : ""
@@ -547,26 +556,26 @@ export function initWorkoutModule(ctx) {
               <div class="today-card-header space-y-2 cursor-pointer">
                 <div class="flex items-center justify-between gap-2">
                   <div class="flex items-center gap-2 flex-1 min-w-0">
-                    <span data-drag-handle="${idx}" class="drag-handle px-1 py-1 rounded text-muted hover:text-ink cursor-grab active:cursor-grabbing select-none text-sm leading-none touch-none shrink-0" title="排序">⋮⋮</span>
+                    <span data-drag-handle="${idx}" class="drag-handle px-1 py-1 rounded-lg text-muted hover:text-ink cursor-grab active:cursor-grabbing select-none touch-none shrink-0" title="排序">${iconHtml("drag", "w-4 h-4")}</span>
                     ${
                       isEditing
-                        ? `<input type="text" value="${escapeHtml(item.name)}" data-field="name" data-idx="${idx}" class="today-input bg-elevated border border-accent rounded-lg px-2.5 py-1 text-sm font-bold text-ink flex-1 min-w-0" placeholder="動作名稱" />`
+                        ? `<input type="text" value="${escapeHtml(item.name)}" data-field="name" data-idx="${idx}" class="today-input bg-elevated rounded-xl px-2.5 py-1 text-sm font-bold text-ink flex-1 min-w-0 border-0" placeholder="動作名稱" />`
                         : `<div class="text-base font-bold leading-snug truncate ${allSetsDone ? "text-done" : "text-ink"}">${escapeHtml(item.name)}</div>`
                     }
                   </div>
                   <div class="flex items-center gap-1.5 shrink-0">
                     ${
                       allSetsDone && item.unlockedForEdit
-                        ? `<button type="button" data-relock-idx="${idx}" class="today-relock-btn ripple-host min-h-[36px] px-2.5 py-1.5 rounded-xl gb-pill-done border text-xs font-semibold flex items-center gap-1"><svg class="w-3.5 h-3.5" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>鎖定</span></button>`
+                        ? `<button type="button" data-relock-idx="${idx}" class="today-relock-btn ripple-host min-h-[34px] px-3 py-1 rounded-full gb-pill-done text-xs font-semibold flex items-center gap-1">${iconHtml("lock", "w-3.5 h-3.5")}<span>鎖定</span></button>`
                         : ""
                     }
                     ${
                       isEditing
-                        ? `<button type="button" data-done-edit="${idx}" class="today-done-edit-btn ripple-host min-h-[36px] px-3 py-1.5 rounded-xl bg-done text-done-ink text-xs font-bold flex items-center gap-1"><svg class="w-3.5 h-3.5" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>完成</span></button>`
+                        ? `<button type="button" data-done-edit="${idx}" class="today-done-edit-btn ripple-host min-h-[34px] px-3 py-1 rounded-full bg-done text-done-ink text-xs font-bold flex items-center gap-1">${iconHtml("check", "w-3.5 h-3.5")}<span>完成</span></button>`
                         : ""
                     }
-                    <button data-more-idx="${idx}" type="button" ${isLocked ? "disabled" : ""} aria-label="更多動作選項" title="更多選項" class="today-more-btn w-10 h-10 rounded-xl bg-elevated border border-border-subtle text-muted hover:text-ink flex items-center justify-center ${isLocked ? "opacity-40 cursor-not-allowed" : ""}">
-                      <svg class="w-5 h-5" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+                    <button data-more-idx="${idx}" type="button" ${isLocked ? "disabled" : ""} aria-label="更多動作選項" title="更多選項" class="today-more-btn w-9 h-9 rounded-full bg-elevated text-muted hover:text-ink flex items-center justify-center ${isLocked ? "opacity-40 cursor-not-allowed" : ""}">
+                      ${iconHtml("more", "w-4 h-4")}
                     </button>
                   </div>
                 </div>
@@ -575,20 +584,20 @@ export function initWorkoutModule(ctx) {
                   isEditing
                     ? `
                   <div class="flex flex-wrap items-center gap-2 pl-6">
-                    <select data-idx="${idx}" aria-label="選擇器材" class="today-equip-select bg-elevated border border-accent rounded-lg px-2 py-1 text-xs text-ink">
+                    <select data-idx="${idx}" aria-label="選擇器材" class="today-equip-select bg-elevated rounded-xl px-2.5 py-1 text-xs text-ink border-0">
                       ${EQUIPMENT_OPTIONS.map((opt) => `<option value="${escapeHtml(opt)}" ${opt === eqState.base ? "selected" : ""}>${escapeHtml(opt)}</option>`).join("")}
                     </select>
-                    <input type="text" value="${escapeHtml(eqState.code)}" placeholder="機台編號（選填）" data-field="customEquip" data-idx="${idx}" class="today-input w-36 bg-elevated border border-accent rounded-lg px-2 py-1 text-ink text-xs ${isMachineEquip ? "" : "hidden"}" />
+                    <input type="text" value="${escapeHtml(eqState.code)}" placeholder="機台編號" data-field="customEquip" data-idx="${idx}" class="today-input w-36 bg-elevated rounded-xl px-2.5 py-1 text-ink text-xs border-0 ${isMachineEquip ? "" : "hidden"}" />
                   </div>
                 `
                     : `
-                  <div class="flex items-center flex-wrap gap-y-1.5 gap-x-2.5 pl-6">
-                    <span class="px-2 py-0.5 rounded-md bg-elevated text-muted text-[11px] font-medium">${escapeHtml(item.cat)}</span>
-                    <span class="px-2 py-0.5 rounded-md bg-elevated border border-border-subtle text-ink text-[11px]">${escapeHtml(eqLabel)}</span>
-                    <button type="button" data-unit-idx="${idx}" ${isLocked ? "disabled" : ""} class="today-unit-toggle-btn inline-flex items-center gap-1 px-2 py-0.5 rounded-md gb-pill-accent border text-[11px] font-semibold ${isLocked ? "opacity-45 cursor-not-allowed" : ""}">
+                  <div class="flex items-center flex-wrap gap-y-1.5 gap-x-2 pl-6">
+                    <span class="px-2.5 py-0.5 rounded-full bg-elevated text-muted text-[11px] font-medium">${escapeHtml(item.cat)}</span>
+                    <span class="px-2.5 py-0.5 rounded-full bg-elevated text-ink text-[11px]">${escapeHtml(eqLabel)}</span>
+                    <button type="button" data-unit-idx="${idx}" ${isLocked ? "disabled" : ""} class="today-unit-toggle-btn inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full gb-pill-accent text-[11px] font-bold ${isLocked ? "opacity-45 cursor-not-allowed" : ""}">
                       <span>${escapeHtml(item.unit || "kg")}</span>
                     </button>
-                    <button type="button" data-tier-idx="${idx}" ${isLocked ? "disabled" : ""} class="today-tier-toggle-btn inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-semibold ${(WEIGHT_TIER_META[getWeightTierForItem(item)] || WEIGHT_TIER_META.large).cls} ${isLocked ? "opacity-45 cursor-not-allowed" : ""}">
+                    <button type="button" data-tier-idx="${idx}" ${isLocked ? "disabled" : ""} class="today-tier-toggle-btn inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${(WEIGHT_TIER_META[getWeightTierForItem(item)] || WEIGHT_TIER_META.large).cls} ${isLocked ? "opacity-45 cursor-not-allowed" : ""}">
                       <span>${escapeHtml((WEIGHT_TIER_META[getWeightTierForItem(item)] || WEIGHT_TIER_META.large).short)} ±${getWeightStepForItem(item, item.unit)}</span>
                     </button>
                   </div>
@@ -597,10 +606,10 @@ export function initWorkoutModule(ctx) {
 
                 <div class="pl-6 space-y-0.5 tabular-nums">
                   <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted">
-                    <span>參考：${escapeHtml(refData.summary)}</span>
+                    <span>參考 ${escapeHtml(refData.summary)}</span>
                     ${
                       prData.appearances > 0
-                        ? `<span class="text-warn font-semibold">PR：${prData.maxWeightRaw} ${escapeHtml(prData.maxWeightUnit)} · 1RM ${prData.best1RMKg} kg</span>`
+                        ? `<span class="text-highlight font-bold">PR ${prData.maxWeightRaw} ${escapeHtml(prData.maxWeightUnit)} · 1RM ${prData.best1RMKg} kg</span>`
                         : ""
                     }
                   </div>
@@ -609,12 +618,12 @@ export function initWorkoutModule(ctx) {
               </div>
 
               <div>
-                <input type="text" value="${escapeHtml(item.note)}" data-field="note" data-idx="${idx}" ${isLocked ? "disabled" : ""} placeholder="直接輸入體感備註…" aria-label="體感備註" class="today-input w-full bg-elevated border border-border-subtle focus:border-accent rounded-xl px-3 py-2 text-xs text-ink ${isLocked ? "opacity-55 cursor-not-allowed" : ""}" />
+                <input type="text" value="${escapeHtml(item.note)}" data-field="note" data-idx="${idx}" ${isLocked ? "disabled" : ""} placeholder="體感備註" aria-label="體感備註" class="today-input w-full bg-elevated rounded-2xl px-3.5 py-2 text-xs text-ink border-0 ${isLocked ? "opacity-55 cursor-not-allowed" : ""}" />
               </div>
 
               <div class="space-y-1.5">
                 <div class="grid grid-cols-12 gap-2 px-2.5 text-[11px] text-muted font-medium text-center">
-                  <div class="col-span-2">組別</div>
+                  <div class="col-span-2">組</div>
                   <div class="col-span-4">重量</div>
                   <div class="col-span-4">次數</div>
                   <div class="col-span-2">完成</div>
@@ -624,17 +633,17 @@ export function initWorkoutModule(ctx) {
 
               <div class="pt-2 border-t border-border-subtle flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div class="flex items-center gap-2">
-                  <button type="button" data-idx="${idx}" ${isLocked ? "disabled" : ""} aria-label="減少一組" class="today-set-remove w-9 h-9 rounded-xl bg-elevated border border-border-strong text-ink flex items-center justify-center ${rows.length <= 1 || isLocked ? "opacity-40 pointer-events-none" : ""}">
-                    <svg class="w-4 h-4" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                  <button type="button" data-idx="${idx}" ${isLocked ? "disabled" : ""} aria-label="減少一組" class="today-set-remove w-9 h-9 rounded-full bg-elevated text-ink flex items-center justify-center ${rows.length <= 1 || isLocked ? "opacity-40 pointer-events-none" : ""}">
+                    ${iconHtml("minus", "w-4 h-4")}
                   </button>
-                  <button type="button" data-idx="${idx}" ${isLocked ? "disabled" : ""} aria-label="新增一組" class="today-set-add ripple-host px-3 h-9 rounded-xl bg-elevated border border-accent/40 text-accent font-semibold flex items-center gap-1.5 ${isLocked ? "opacity-40 pointer-events-none" : ""}">
-                    <svg class="w-4 h-4" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                    <span>新增一組</span>
+                  <button type="button" data-idx="${idx}" ${isLocked ? "disabled" : ""} aria-label="新增一組" class="today-set-add ripple-host px-3.5 h-9 rounded-full gb-pill-accent font-bold flex items-center gap-1.5 ${isLocked ? "opacity-40 pointer-events-none" : ""}">
+                    ${iconHtml("plus", "w-3.5 h-3.5")}
+                    <span>加一組</span>
                   </button>
                   <span class="text-[11px] text-muted tabular-nums ml-0.5">${rows.length} 組</span>
                 </div>
                 <div class="text-[11px] text-muted tabular-nums">
-                  已完成容量：<span id="today-card-vol-${idx}" class="font-bold text-accent"></span>
+                  容量 <span id="today-card-vol-${idx}" class="font-bold text-accent"></span>
                 </div>
               </div>
             </div>
@@ -792,6 +801,7 @@ export function initWorkoutModule(ctx) {
           return;
         }
         rows[sIdx].done = true;
+        triggerHaptic(12);
         const nowAllDone = rows.length > 0 && rows.every((r) => r.done);
         justCheckedSetKey = `${idx}-${sIdx}`;
         if (workoutSession.status === "idle") startWorkoutSession(true);
@@ -1177,16 +1187,16 @@ export function initWorkoutModule(ctx) {
     if (headerTime) headerTime.textContent = clockStr;
 
     if (workoutSession.status === "idle") {
-      if (bar) bar.className = "bg-surface border border-border-subtle rounded-xl px-3 py-1.5 flex items-center justify-between gap-2 flex-nowrap shadow-card";
-      if (icon) icon.className = "w-2.5 h-2.5 rounded-full bg-muted shrink-0";
+      if (bar) bar.className = "gb-hero-card p-4 space-y-3";
+      if (icon) icon.className = "w-2 h-2 rounded-full bg-muted shrink-0";
       if (label) { label.textContent = "待機"; label.className = "text-[11px] font-medium text-muted whitespace-nowrap"; }
       startBtn?.classList.remove("hidden");
       pauseBtn?.classList.add("hidden");
       finishBtn?.classList.add("hidden");
       if (headerPill) { headerPill.classList.add("hidden"); headerPill.classList.remove("flex"); }
     } else if (workoutSession.status === "running") {
-      if (bar) bar.className = "gb-pill-done border rounded-xl px-3 py-1.5 flex items-center justify-between gap-2 flex-nowrap shadow-card";
-      if (icon) icon.className = "w-2.5 h-2.5 rounded-full bg-done animate-pulse shrink-0";
+      if (bar) bar.className = "gb-hero-card p-4 space-y-3 ring-1 ring-done/40";
+      if (icon) icon.className = "w-2 h-2 rounded-full bg-done animate-pulse shrink-0";
       if (label) { label.textContent = "計時中"; label.className = "text-[11px] font-semibold text-done whitespace-nowrap"; }
       startBtn?.classList.add("hidden");
       if (pauseBtn) {
@@ -1194,14 +1204,14 @@ export function initWorkoutModule(ctx) {
         const pTxt = document.getElementById("session-pause-text");
         const pIco = document.getElementById("session-pause-icon");
         if (pTxt) pTxt.textContent = "暫停";
-        if (pIco) pIco.innerHTML = '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>';
+        if (pIco) pIco.outerHTML = iconHtml("pause", "w-3.5 h-3.5").replace("<svg", '<svg id="session-pause-icon"');
       }
       finishBtn?.classList.remove("hidden");
       if (headerPill) { headerPill.classList.remove("hidden"); headerPill.classList.add("flex"); }
       if (headerDot) headerDot.className = "w-1.5 h-1.5 rounded-full bg-done animate-pulse";
     } else {
-      if (bar) bar.className = "gb-pill-warn border rounded-xl px-3 py-1.5 flex items-center justify-between gap-2 flex-nowrap shadow-card";
-      if (icon) icon.className = "w-2.5 h-2.5 rounded-full bg-warn shrink-0";
+      if (bar) bar.className = "gb-hero-card p-4 space-y-3 ring-1 ring-warn/40";
+      if (icon) icon.className = "w-2 h-2 rounded-full bg-warn shrink-0";
       if (label) { label.textContent = "已暫停"; label.className = "text-[11px] font-semibold text-warn whitespace-nowrap"; }
       startBtn?.classList.add("hidden");
       if (pauseBtn) {
@@ -1209,7 +1219,7 @@ export function initWorkoutModule(ctx) {
         const pTxt = document.getElementById("session-pause-text");
         const pIco = document.getElementById("session-pause-icon");
         if (pTxt) pTxt.textContent = "繼續";
-        if (pIco) pIco.innerHTML = '<polygon points="6 4 20 12 6 20 6 4"/>';
+        if (pIco) pIco.outerHTML = iconHtml("play", "w-3.5 h-3.5").replace("<svg", '<svg id="session-pause-icon"');
       }
       finishBtn?.classList.remove("hidden");
       if (headerPill) { headerPill.classList.remove("hidden"); headerPill.classList.add("flex"); }

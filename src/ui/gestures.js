@@ -56,3 +56,71 @@ export function initDelegatedRipple() {
     { passive: true }
   );
 }
+
+let sheetDragBound = false;
+/**
+ * Allow mobile bottom sheets (`.modal-backdrop-anim`) to be dragged down from their top handle/header to dismiss.
+ */
+export function initSheetDragDismiss() {
+  if (sheetDragBound) return;
+  sheetDragBound = true;
+
+  document.querySelectorAll(".modal-backdrop-anim").forEach((backdrop) => {
+    const panel = backdrop.firstElementChild;
+    if (!panel) return;
+
+    let dragging = false;
+    let startY = 0;
+    let curDy = 0;
+
+    panel.addEventListener("pointerdown", (e) => {
+      if (window.innerWidth >= 640) return;
+      if (e.target.closest("button, input, select, textarea, a")) return;
+      const rect = panel.getBoundingClientRect();
+      const relY = e.clientY - rect.top;
+      const scrollEl = panel.querySelector(".sheet-scroll");
+      const atTop = !scrollEl || scrollEl.scrollTop <= 0;
+      if (relY > 64 && !atTop) return;
+
+      dragging = true;
+      startY = e.clientY;
+      curDy = 0;
+      panel.style.transition = "none";
+    });
+
+    panel.addEventListener("pointermove", (e) => {
+      if (!dragging) return;
+      const dy = e.clientY - startY;
+      if (dy <= 0) {
+        curDy = 0;
+        panel.style.transform = "";
+        return;
+      }
+      curDy = dy;
+      panel.style.transform = `translateY(${dy}px)`;
+    });
+
+    const endDrag = () => {
+      if (!dragging) return;
+      dragging = false;
+      panel.style.transition = "transform 220ms cubic-bezier(0.22, 1, 0.36, 1)";
+      if (curDy > 80) {
+        panel.style.transform = "translateY(100%)";
+        setTimeout(() => {
+          backdrop.classList.add("hidden");
+          panel.style.transform = "";
+          panel.style.transition = "";
+        }, 180);
+      } else {
+        panel.style.transform = "translateY(0)";
+        setTimeout(() => {
+          panel.style.transform = "";
+          panel.style.transition = "";
+        }, 220);
+      }
+    };
+
+    panel.addEventListener("pointerup", endDrag);
+    panel.addEventListener("pointercancel", endDrag);
+  });
+}

@@ -22,7 +22,7 @@ export const DEFAULT_WEIGHT_RANGES = {
 };
 
 export const DEFAULT_PREFS = {
-  theme: "carbon",
+  theme: "midnight",
   defaultUnit: "kg",
   restSec: 90,
   restSound: "on",
@@ -79,6 +79,7 @@ export function loadPrefs() {
     },
     weightRanges: sanitizeWeightRanges(saved?.weightRanges)
   };
+  if (merged.theme === "carbon") merged.theme = "midnight";
   return merged;
 }
 

@@ -4,6 +4,7 @@ import { escapeHtml, getTodayISO } from "../core/metrics.js";
 import { showToast } from "../ui/toast.js";
 import { openConfirmDeleteModal } from "../ui/modal.js";
 import { bindLongPress } from "../ui/gestures.js";
+import { iconHtml } from "../ui/icons.js";
 
 export function initNutritionModule(ctx) {
   const { state, onGotoBody, onDataChanged } = ctx;
@@ -128,7 +129,7 @@ export function initNutritionModule(ctx) {
     const grid = document.getElementById("nut-presets-grid");
     if (!grid) return;
     if (!state.nutritionPresets.length) {
-      grid.innerHTML = `<div class="col-span-2 sm:col-span-3 text-xs text-muted py-2">尚未建立常用快捷，點右上角「+ 自訂快捷」或從「食物庫搜尋」按 ★ 加入。</div>`;
+      grid.innerHTML = `<div class="col-span-2 sm:col-span-3 text-xs text-muted py-2">尚無常用快捷</div>`;
       return;
     }
     grid.innerHTML = state.nutritionPresets
@@ -136,11 +137,11 @@ export function initNutritionModule(ctx) {
         const optMacro = p.carbs || p.fat ? ` · ${p.carbs ? `C${p.carbs}` : ""}${p.carbs && p.fat ? "/" : ""}${p.fat ? `F${p.fat}` : ""}` : "";
         return `
           <div class="relative group">
-            <button type="button" data-preset-idx="${idx}" class="nut-preset-tap longpress-card ripple-host w-full min-h-[54px] text-left bg-elevated hover:bg-border-subtle border border-border-subtle hover:border-accent/50 rounded-xl pl-3 pr-7 py-2 select-none">
+            <button type="button" data-preset-idx="${idx}" class="nut-preset-tap longpress-card ripple-host w-full min-h-[54px] text-left gb-tile hover:opacity-90 pl-3.5 pr-7 py-2.5 select-none">
               <div class="text-xs font-bold text-ink truncate">${escapeHtml(p.name)}</div>
               <div class="text-[11px] text-muted tabular-nums truncate mt-0.5">${p.kcal} kcal · <span class="text-done font-semibold">P${p.prot}g</span>${optMacro}</div>
             </button>
-            <button type="button" data-preset-del="${idx}" aria-label="刪除快捷 ${escapeHtml(p.name)}" title="移除此快捷" class="nut-preset-del absolute top-1 right-1 w-6 h-6 rounded-lg text-muted hover:text-danger flex items-center justify-center text-xs">×</button>
+            <button type="button" data-preset-del="${idx}" aria-label="刪除快捷 ${escapeHtml(p.name)}" title="移除此快捷" class="nut-preset-del absolute top-1.5 right-1.5 w-6 h-6 rounded-full text-muted hover:text-danger flex items-center justify-center">${iconHtml("close", "w-3 h-3")}</button>
           </div>
         `;
       })
@@ -263,7 +264,7 @@ export function initNutritionModule(ctx) {
       kbEl.className =
         kcalDiff < 0
           ? "h-full bg-warn rounded-full transition-[width] duration-300"
-          : "h-full bg-accent rounded-full transition-[width] duration-300";
+          : "h-full bg-gradient-to-r from-accent to-highlight rounded-full transition-[width] duration-300";
     }
 
     const ptEl = document.getElementById("nut-prog-prot-text");
@@ -296,7 +297,7 @@ export function initNutritionModule(ctx) {
     if (dayCountEl) dayCountEl.textContent = `${dayItems.length} 筆`;
     if (dayListEl) {
       if (!dayItems.length) {
-        dayListEl.innerHTML = `<div class="text-xs text-muted py-2">這天尚無紀錄，可點上方「常用快捷」或填寫品項累加。</div>`;
+        dayListEl.innerHTML = `<div class="text-xs text-muted py-2">尚無紀錄</div>`;
       } else {
         dayListEl.innerHTML = dayItems
           .map(({ item, rawIdx }) => {
@@ -308,7 +309,7 @@ export function initNutritionModule(ctx) {
               .filter(Boolean)
               .join(" · ");
             return `
-              <div class="flex items-center justify-between gap-2 bg-elevated border border-border-subtle rounded-xl px-3 py-2 text-xs">
+              <div class="flex items-center justify-between gap-2 gb-tile px-3.5 py-2.5 text-xs">
                 <div class="min-w-0">
                   <div class="font-semibold text-ink truncate">${escapeHtml(label)}</div>
                   <div class="text-[11px] text-muted tabular-nums mt-0.5">
@@ -317,8 +318,8 @@ export function initNutritionModule(ctx) {
                     ${optStr ? ` · ${escapeHtml(optStr)}` : ""}
                   </div>
                 </div>
-                <button type="button" data-nut-entry-del="${rawIdx}" aria-label="刪除 ${escapeHtml(label)}" class="nut-entry-del-btn w-8 h-8 rounded-lg bg-surface border border-border-subtle text-muted hover:text-danger flex items-center justify-center shrink-0">
-                  <svg class="w-3.5 h-3.5" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                <button type="button" data-nut-entry-del="${rawIdx}" aria-label="刪除 ${escapeHtml(label)}" class="nut-entry-del-btn w-8 h-8 rounded-full bg-surface text-muted hover:text-danger flex items-center justify-center shrink-0">
+                  ${iconHtml("close", "w-3.5 h-3.5")}
                 </button>
               </div>
             `;
@@ -376,8 +377,8 @@ export function initNutritionModule(ctx) {
       .map((g) => {
         const isSel = g.date === selectedDate;
         return `
-          <button type="button" data-nut-day-pick="${escapeHtml(g.date)}" class="nut-day-pick-btn w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs tabular-nums ${
-            isSel ? "gb-pill-accent border text-ink" : "bg-elevated border-border-subtle text-muted hover:text-ink"
+          <button type="button" data-nut-day-pick="${escapeHtml(g.date)}" class="nut-day-pick-btn w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl text-xs tabular-nums ${
+            isSel ? "gb-pill-accent text-ink" : "bg-elevated text-muted hover:text-ink"
           }">
             <div class="flex items-center gap-2">
               <span class="font-semibold text-ink">${escapeHtml(g.date)}</span>
@@ -723,19 +724,19 @@ export function initNutritionModule(ctx) {
         .map((f, idx) => {
           const isSaved = findPresetIndexByName(f.name) !== -1;
           return `
-            <div data-fitem="${idx}" class="food-row-item flex items-center justify-between gap-2 bg-elevated hover:bg-border-subtle border border-border-subtle rounded-xl px-3 py-2.5 text-xs cursor-pointer">
+            <div data-fitem="${idx}" class="food-row-item flex items-center justify-between gap-2 gb-tile hover:opacity-90 px-3.5 py-2.5 text-xs cursor-pointer">
               <div class="min-w-0 flex-1">
                 <div class="flex items-center gap-1.5">
                   <span class="font-bold text-ink truncate">${escapeHtml(f.name)}</span>
-                  <span class="px-1.5 py-0.5 rounded bg-surface text-[10px] text-muted shrink-0">${escapeHtml(f.cat)}</span>
+                  <span class="px-2 py-0.5 rounded-full bg-surface text-[10px] text-muted shrink-0">${escapeHtml(f.cat)}</span>
                 </div>
                 <div class="text-[11px] text-muted tabular-nums mt-0.5 truncate">
                   ${escapeHtml(f.unit)} · <span class="text-accent font-semibold">${f.kcal} kcal</span> · <span class="text-done font-semibold">P${f.prot}g</span> · C${f.carbs}g · F${f.fat}g
                 </div>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
-                <button type="button" data-fsave="${idx}" aria-pressed="${isSaved ? "true" : "false"}" aria-label="${isSaved ? "從常用快捷移除" : "存成常用快捷"}" class="food-save-preset-btn w-9 h-9 rounded-xl border flex items-center justify-center text-base ${isSaved ? "gb-pill-warn" : "bg-surface border-border-strong text-muted hover:text-warn"}">${isSaved ? "★" : "☆"}</button>
-                <button type="button" data-fadd="${idx}" class="food-quick-add-btn ripple-host min-h-[36px] px-2.5 rounded-xl bg-accent text-accent-ink font-bold">+1×</button>
+                <button type="button" data-fsave="${idx}" aria-pressed="${isSaved ? "true" : "false"}" aria-label="${isSaved ? "從常用快捷移除" : "存成常用快捷"}" class="food-save-preset-btn w-9 h-9 rounded-full flex items-center justify-center ${isSaved ? "gb-pill-warn" : "bg-surface text-muted hover:text-warn"}">${iconHtml(isSaved ? "star-fill" : "star", "w-4 h-4")}</button>
+                <button type="button" data-fadd="${idx}" class="food-quick-add-btn ripple-host min-h-[34px] px-3 rounded-full bg-accent text-accent-ink font-bold">+1×</button>
               </div>
             </div>
           `;
