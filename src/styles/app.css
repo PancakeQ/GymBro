@@ -1,0 +1,350 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    overscroll-behavior: none;
+    background-color: var(--gb-canvas);
+    color: var(--gb-ink);
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  input,
+  textarea,
+  select,
+  [contenteditable="true"] {
+    -webkit-user-select: text;
+    user-select: text;
+    -webkit-touch-callout: default;
+  }
+
+  select,
+  input,
+  textarea {
+    background-color: var(--gb-elevated);
+    color: var(--gb-ink);
+    border-color: var(--gb-border);
+  }
+
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  a:focus-visible {
+    outline: 2px solid var(--gb-accent);
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.app-scroll-pane {
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.rest-bar-offset {
+  bottom: calc(68px + env(safe-area-inset-bottom));
+}
+@media (min-width: 768px) {
+  .rest-bar-offset {
+    bottom: 20px;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.longpress-card {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.sheet-scroll {
+  overscroll-behavior: contain;
+}
+
+/* Header & Bottom Nav Frosted Surfaces */
+.gb-header {
+  background-color: var(--gb-header-bg);
+  border-color: var(--gb-border);
+}
+.gb-bottom-nav {
+  background-color: var(--gb-nav-bg);
+  border-color: var(--gb-border);
+}
+.gb-backdrop {
+  background-color: var(--gb-backdrop);
+}
+
+/* Semantic Soft Badges */
+.gb-pill-accent {
+  background-color: var(--gb-accent-soft);
+  border-color: var(--gb-accent-ring);
+  color: var(--gb-accent);
+}
+.gb-pill-done {
+  background-color: var(--gb-done-soft);
+  border-color: var(--gb-done-ring);
+  color: var(--gb-done);
+}
+.gb-pill-warn {
+  background-color: var(--gb-warn-soft);
+  border-color: var(--gb-warn-ring);
+  color: var(--gb-warn);
+}
+.gb-pill-danger {
+  background-color: var(--gb-danger-soft);
+  border-color: var(--gb-danger-ring);
+  color: var(--gb-danger);
+}
+
+/* Wheel Picker */
+.wheel-slot {
+  position: relative;
+  height: 42px;
+  width: 100%;
+}
+.wheel-clip {
+  height: 42px;
+  width: 100%;
+  overflow: hidden;
+  background-color: var(--gb-elevated);
+  border-color: var(--gb-border-strong);
+  transition: height 110ms ease, top 110ms ease, box-shadow 110ms ease, border-color 110ms ease;
+}
+.wheel-clip.wheel-open {
+  position: absolute;
+  top: -40px;
+  left: 0;
+  right: 0;
+  height: 122px;
+  z-index: 30;
+  border-color: var(--gb-accent);
+  background-color: var(--gb-surface);
+  box-shadow: var(--gb-shadow-float);
+}
+.wheel-band {
+  border-color: var(--gb-accent-ring);
+  background-color: var(--gb-accent-soft);
+}
+.wheel-drum {
+  height: 120px;
+  overflow: hidden;
+  touch-action: none;
+  position: relative;
+  cursor: ns-resize;
+}
+.wheel-track {
+  will-change: transform;
+}
+.wheel-item {
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Tactile Spring Button Physics & Touch Ripple */
+button:not(:disabled) {
+  transition: transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1),
+              background-color 180ms ease,
+              border-color 180ms ease,
+              color 180ms ease,
+              box-shadow 220ms ease,
+              opacity 180ms ease;
+}
+button:not(:disabled):active {
+  transform: scale(0.96);
+}
+.ripple-host {
+  position: relative;
+  overflow: hidden;
+}
+.tap-ripple {
+  position: absolute;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0) 70%);
+  transform: scale(0);
+  animation: rippleWave 480ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  pointer-events: none;
+  z-index: 20;
+}
+@keyframes rippleWave {
+  to {
+    transform: scale(2.8);
+    opacity: 0;
+  }
+}
+
+/* Animations */
+@keyframes restDoneFlash {
+  0% { opacity: 0; transform: scale(0.96); }
+  14% { opacity: 1; transform: scale(1); }
+  68% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.03); }
+}
+.rest-done-overlay-anim {
+  animation: restDoneFlash 2300ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes restSlideUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.rest-bar-enter {
+  animation: restSlideUp 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes cardExpandIn {
+  from { opacity: 0; transform: translateY(-6px); max-height: 64px; }
+  to { opacity: 1; transform: translateY(0); max-height: 1400px; }
+}
+.card-expand-anim {
+  animation: cardExpandIn 280ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  overflow: hidden;
+}
+.card-animating-guard .today-more-btn,
+.card-animating-guard .today-unit-toggle-btn,
+.card-animating-guard .today-tier-toggle-btn {
+  pointer-events: none;
+}
+
+@keyframes setRowEnter {
+  from { opacity: 0; transform: translateY(-6px) scaleY(0.9); max-height: 0; }
+  to { opacity: 1; transform: translateY(0) scaleY(1); max-height: 80px; }
+}
+.set-row-enter {
+  animation: setRowEnter 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.set-row-item {
+  max-height: 80px;
+  transition: max-height 240ms ease, opacity 200ms ease, transform 200ms ease, padding 240ms ease, margin 240ms ease;
+}
+.set-row-leaving {
+  max-height: 0 !important;
+  opacity: 0 !important;
+  transform: scaleY(0.85);
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  border-width: 0 !important;
+  overflow: hidden !important;
+  pointer-events: none;
+}
+
+@keyframes checkPop {
+  0% { transform: scale(0.76); }
+  45% { transform: scale(1.18); }
+  75% { transform: scale(0.95); }
+  100% { transform: scale(1); }
+}
+@keyframes ringBurst {
+  0% { box-shadow: 0 0 0 0 var(--gb-done-ring); }
+  100% { box-shadow: 0 0 0 14px rgba(16, 185, 129, 0); }
+}
+.check-just-done {
+  animation: checkPop 360ms cubic-bezier(0.34, 1.56, 0.64, 1), ringBurst 520ms ease-out;
+}
+
+@keyframes tabFadeSlide {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.tab-enter {
+  animation: tabFadeSlide 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mob-tab-btn {
+  position: relative;
+}
+.mob-tab-indicator {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 24px;
+  height: 3px;
+  border-radius: 9999px;
+  background: var(--gb-accent);
+  transform: translateX(-50%) scaleX(0);
+  opacity: 0;
+  transition: transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 200ms ease;
+}
+.mob-tab-btn.mob-tab-active .mob-tab-indicator {
+  transform: translateX(-50%) scaleX(1);
+  opacity: 1;
+}
+.mob-tab-btn svg {
+  transition: transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.mob-tab-btn.mob-tab-active svg {
+  transform: translateY(-1px) scale(1.08);
+}
+
+@keyframes modalBackdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes sheetSlideUp {
+  from { opacity: 0; transform: translateY(28px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.modal-backdrop-anim:not(.hidden) {
+  animation: modalBackdropIn 180ms ease-out forwards;
+}
+.modal-backdrop-anim:not(.hidden) > div {
+  animation: sheetSlideUp 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes toastDropIn {
+  0% { opacity: 0; transform: translate(-50%, -14px) scale(0.94); }
+  100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+.toast-anim {
+  animation: toastDropIn 260ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
