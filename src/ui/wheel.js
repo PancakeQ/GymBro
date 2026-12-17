@@ -94,7 +94,7 @@ export function renderWheelPicker(type, idx, sIdx, currentVal, options, suffix, 
   const itemsHtml = options
     .map((val) => {
       const isSel = Math.abs(val - curNum) < 0.01;
-      return `<div data-wheel-val="${val}" class="wheel-item pr-6 pl-1 transition-colors ${isSel ? "text-base font-bold text-ink" : "text-xs text-muted opacity-65"}">${val}</div>`;
+      return `<div data-wheel-val="${val}" class="wheel-item pr-6 pl-1 transition-colors ${isSel ? "text-lg font-extrabold text-ink" : "text-sm text-muted opacity-65"}">${val}</div>`;
     })
     .join("");
 
@@ -186,8 +186,8 @@ export function initWheelDrums({ getRow, onCommit }) {
       items.forEach((el, i) => {
         el.className =
           i === selIndex
-            ? "wheel-item pr-6 pl-1 transition-colors text-base font-bold text-ink"
-            : "wheel-item pr-6 pl-1 transition-colors text-xs text-muted opacity-65";
+            ? "wheel-item pr-6 pl-1 transition-colors text-lg font-extrabold text-ink"
+            : "wheel-item pr-6 pl-1 transition-colors text-sm text-muted opacity-65";
       });
     };
 

@@ -71,12 +71,15 @@ export function initWorkoutModule(ctx) {
     intervalId: null
   };
 
+  let showSessionReset = false;
+  let resetRevealTimer = null;
+
   function getAllExercises() {
     return [...state.customExercises, ...BASE_EXERCISE_LIBRARY];
   }
 
   function getExerciseById(id) {
-    return getAllExercises().find((e) => e.id === id) || BASE_EXERCISE_LIBRARY[0];
+    return getAllExercises().find((e) => e.id === id) || null;
   }
 
   function getVisibleRoutines() {
@@ -145,7 +148,7 @@ export function initWorkoutModule(ctx) {
         libId: c.libId || "custom",
         name: c.name,
         cat: c.cat || "其他",
-        equip: c.equip || "槓鈴 (Barbell)",
+        equip: c.equip || "槓鈴",
         customEquip: c.customEquip || "",
         weight: c.weight ?? 20,
         unit: c.unit || state.prefs.defaultUnit || "kg",
@@ -158,54 +161,59 @@ export function initWorkoutModule(ctx) {
       }));
     }
     const sortedLogs = [...state.workoutLogs].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
-    return (routine.ids || []).map((id) => {
-      const lib = getExerciseById(id);
-      let latestMatch = null;
-      for (const log of sortedLogs) {
-        const hit = (log.items || []).find(
-          (it) =>
-            (it.libId && it.libId === lib.id) ||
-            (it.rawName && it.rawName.toLowerCase() === lib.name.toLowerCase()) ||
-            (it.name && getBaseExerciseName(it).toLowerCase() === lib.name.toLowerCase())
-        );
-        if (hit) {
-          latestMatch = hit;
-          break;
+    return (routine.ids || [])
+      .map((id) => {
+        const lib = getExerciseById(id);
+        let latestMatch = null;
+        for (const log of sortedLogs) {
+          const hit = (log.items || []).find(
+            (it) =>
+              (it.libId && it.libId === id) ||
+              (lib && it.rawName && it.rawName.toLowerCase() === lib.name.toLowerCase()) ||
+              (lib && it.name && getBaseExerciseName(it).toLowerCase() === lib.name.toLowerCase())
+          );
+          if (hit) {
+            latestMatch = hit;
+            break;
+          }
         }
-      }
-      const latestW =
-        latestMatch && Array.isArray(latestMatch.setRows) && latestMatch.setRows.length
-          ? latestMatch.setRows[0].weight
-          : latestMatch && !isNaN(parseFloat(latestMatch.weight))
-          ? parseFloat(latestMatch.weight)
-          : lib.weight ?? 20;
-      const latestReps =
-        latestMatch && Array.isArray(latestMatch.setRows) && latestMatch.setRows.length
-          ? latestMatch.setRows.map((r) => r.reps).join(",")
-          : latestMatch && (latestMatch.repsRaw || latestMatch.reps)
-          ? String(latestMatch.repsRaw || latestMatch.reps)
-          : String(lib.reps || 10);
-      const latestSets =
-        latestMatch && Array.isArray(latestMatch.setRows) && latestMatch.setRows.length
-          ? latestMatch.setRows.length
-          : (latestMatch && latestMatch.sets) || lib.sets || 4;
+        if (!lib && !latestMatch) return null;
+        const resolvedName = lib ? lib.name : getBaseExerciseName(latestMatch) || "自訂動作";
+        const resolvedCat = (lib && lib.cat) || (latestMatch && latestMatch.cat) || "其他";
+        const latestW =
+          latestMatch && Array.isArray(latestMatch.setRows) && latestMatch.setRows.length
+            ? latestMatch.setRows[0].weight
+            : latestMatch && !isNaN(parseFloat(latestMatch.weight))
+            ? parseFloat(latestMatch.weight)
+            : lib?.weight ?? 20;
+        const latestReps =
+          latestMatch && Array.isArray(latestMatch.setRows) && latestMatch.setRows.length
+            ? latestMatch.setRows.map((r) => r.reps).join(",")
+            : latestMatch && (latestMatch.repsRaw || latestMatch.reps)
+            ? String(latestMatch.repsRaw || latestMatch.reps)
+            : String(lib?.reps || 10);
+        const latestSets =
+          latestMatch && Array.isArray(latestMatch.setRows) && latestMatch.setRows.length
+            ? latestMatch.setRows.length
+            : (latestMatch && latestMatch.sets) || lib?.sets || 4;
 
-      return {
-        libId: lib.id,
-        name: lib.name,
-        cat: lib.cat,
-        equip: (latestMatch && latestMatch.equip) || lib.equip || "槓鈴 (Barbell)",
-        customEquip: (latestMatch && latestMatch.customEquip) || "",
-        weight: latestW,
-        unit: (latestMatch && latestMatch.unit) || state.prefs.defaultUnit || lib.unit || "kg",
-        weightTier: lib.weightTier || "",
-        reps: latestReps,
-        sets: latestSets,
-        cue: lib.cue || "保持動作控制與呼吸節奏",
-        note: "",
-        done: false
-      };
-    });
+        return {
+          libId: lib ? lib.id : id,
+          name: resolvedName,
+          cat: resolvedCat,
+          equip: (latestMatch && latestMatch.equip) || lib?.equip || "槓鈴",
+          customEquip: (latestMatch && latestMatch.customEquip) || "",
+          weight: latestW,
+          unit: (latestMatch && latestMatch.unit) || state.prefs.defaultUnit || lib?.unit || "kg",
+          weightTier: lib?.weightTier || "",
+          reps: latestReps,
+          sets: latestSets,
+          cue: lib?.cue || "保持動作控制與呼吸節奏",
+          note: "",
+          done: false
+        };
+      })
+      .filter(Boolean);
   }
 
   function syncCurrentRoutineFromToday() {
@@ -218,7 +226,7 @@ export function initWorkoutModule(ctx) {
         libId: it.libId || "custom",
         name: it.name,
         cat: it.cat || "其他",
-        equip: it.equip || "槓鈴 (Barbell)",
+        equip: it.equip || "槓鈴",
         customEquip: it.customEquip || "",
         weight: rows[0]?.weight ?? it.weight ?? 20,
         unit: it.unit || "kg",
@@ -375,15 +383,15 @@ export function initWorkoutModule(ctx) {
               ? "gb-pill-done"
               : "bg-surface text-muted";
             return `
-              <button type="button" data-today-day="${escapeHtml(c.key)}" class="today-pill-btn ripple-host longpress-card shrink-0 whitespace-nowrap ${cls} rounded-full px-3.5 py-1.5 text-xs font-bold flex items-center">
+              <button type="button" data-today-day="${escapeHtml(c.key)}" class="today-pill-btn ripple-host longpress-card shrink-0 whitespace-nowrap ${cls} rounded-full px-4 py-2 text-sm font-bold flex items-center">
                 <span>${escapeHtml(c.short)}</span>
-                <span class="ml-1.5 px-1.5 py-0.5 rounded-full text-[10px] tabular-nums ${badgeCls}">${cnt}</span>
+                <span class="ml-1.5 px-2 py-0.5 rounded-full text-xs tabular-nums ${badgeCls}">${cnt}</span>
               </button>
             `;
           })
           .join("") +
         `
-        <button id="today-add-combo-btn" type="button" class="ripple-host shrink-0 whitespace-nowrap gb-pill-accent rounded-full w-8 h-8 text-xs font-bold flex items-center justify-center" title="新增訓練課表">
+        <button id="today-add-combo-btn" type="button" class="ripple-host shrink-0 whitespace-nowrap gb-pill-accent rounded-full w-9 h-9 text-sm font-bold flex items-center justify-center" title="新增訓練課表">
           ${iconHtml("plus", "w-4 h-4")}
         </button>
       `;
@@ -457,7 +465,7 @@ export function initWorkoutModule(ctx) {
           const isExpanded = expandedTodayIdx === idx;
           const eqState = parseEquipmentState(item.equip, item.customEquip);
           const eqLabel = formatEquipmentLabel(item.equip, item.customEquip);
-          const isMachineEquip = eqState.base === "機台 (Machine)";
+          const isMachineEquip = eqState.base === "機台";
           const doneSetsCount = rows.filter((r) => r.done).length;
           const allSetsDone = rows.length > 0 && doneSetsCount === rows.length;
           item.done = allSetsDone;
@@ -489,13 +497,13 @@ export function initWorkoutModule(ctx) {
                         ${iconHtml("nav-today", "w-4 h-4")}
                       </span>
                       <div class="flex flex-col items-start gap-0.5 min-w-0">
-                        <span class="text-sm sm:text-base font-bold truncate max-w-full ${allSetsDone ? "text-done" : "text-ink"}">${escapeHtml(item.name)}</span>
-                        <span class="text-muted text-[11px] max-w-[190px] truncate">${escapeHtml(item.cat)} · ${escapeHtml(eqLabel)}</span>
+                        <span class="text-base sm:text-lg font-bold truncate max-w-full ${allSetsDone ? "text-done" : "text-ink"}">${escapeHtml(item.name)}</span>
+                        <span class="text-muted text-xs max-w-[190px] truncate">${escapeHtml(item.cat)} · ${escapeHtml(eqLabel)}</span>
                       </div>
                     </div>
                     <div class="flex items-center gap-2 shrink-0">
-                      <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold tabular-nums ${allSetsDone ? "gb-pill-done" : "bg-elevated text-ink"}">
-                        ${isLocked ? iconHtml("lock", "w-3 h-3") : ""}
+                      <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold tabular-nums ${allSetsDone ? "gb-pill-done" : "bg-elevated text-ink"}">
+                        ${isLocked ? iconHtml("lock", "w-3.5 h-3.5") : ""}
                         <span>${allSetsDone ? "已完成" : `${doneSetsCount}/${rows.length}`}</span>
                       </span>
                       <span class="w-7 h-7 rounded-full bg-elevated text-muted flex items-center justify-center">
@@ -559,8 +567,8 @@ export function initWorkoutModule(ctx) {
                     <span data-drag-handle="${idx}" class="drag-handle px-1 py-1 rounded-lg text-muted hover:text-ink cursor-grab active:cursor-grabbing select-none touch-none shrink-0" title="排序">${iconHtml("drag", "w-4 h-4")}</span>
                     ${
                       isEditing
-                        ? `<input type="text" value="${escapeHtml(item.name)}" data-field="name" data-idx="${idx}" class="today-input bg-elevated rounded-xl px-2.5 py-1 text-sm font-bold text-ink flex-1 min-w-0 border-0" placeholder="動作名稱" />`
-                        : `<div class="text-base font-bold leading-snug truncate ${allSetsDone ? "text-done" : "text-ink"}">${escapeHtml(item.name)}</div>`
+                        ? `<input type="text" value="${escapeHtml(item.name)}" data-field="name" data-idx="${idx}" class="today-input bg-elevated rounded-xl px-3 py-1.5 text-[15px] font-bold text-ink flex-1 min-w-0 border-0" placeholder="動作名稱" />`
+                        : `<div class="text-base sm:text-lg font-bold leading-snug truncate ${allSetsDone ? "text-done" : "text-ink"}">${escapeHtml(item.name)}</div>`
                     }
                   </div>
                   <div class="flex items-center gap-1.5 shrink-0">
@@ -592,12 +600,12 @@ export function initWorkoutModule(ctx) {
                 `
                     : `
                   <div class="flex items-center flex-wrap gap-y-1.5 gap-x-2 pl-6">
-                    <span class="px-2.5 py-0.5 rounded-full bg-elevated text-muted text-[11px] font-medium">${escapeHtml(item.cat)}</span>
-                    <span class="px-2.5 py-0.5 rounded-full bg-elevated text-ink text-[11px]">${escapeHtml(eqLabel)}</span>
-                    <button type="button" data-unit-idx="${idx}" ${isLocked ? "disabled" : ""} class="today-unit-toggle-btn inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full gb-pill-accent text-[11px] font-bold ${isLocked ? "opacity-45 cursor-not-allowed" : ""}">
+                    <span class="px-2.5 py-0.5 rounded-full bg-elevated text-muted text-xs font-medium">${escapeHtml(item.cat)}</span>
+                    <span class="px-2.5 py-0.5 rounded-full bg-elevated text-ink text-xs">${escapeHtml(eqLabel)}</span>
+                    <button type="button" data-unit-idx="${idx}" ${isLocked ? "disabled" : ""} class="today-unit-toggle-btn inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full gb-pill-accent text-xs font-bold ${isLocked ? "opacity-45 cursor-not-allowed" : ""}">
                       <span>${escapeHtml(item.unit || "kg")}</span>
                     </button>
-                    <button type="button" data-tier-idx="${idx}" ${isLocked ? "disabled" : ""} class="today-tier-toggle-btn inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${(WEIGHT_TIER_META[getWeightTierForItem(item)] || WEIGHT_TIER_META.large).cls} ${isLocked ? "opacity-45 cursor-not-allowed" : ""}">
+                    <button type="button" data-tier-idx="${idx}" ${isLocked ? "disabled" : ""} class="today-tier-toggle-btn inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold ${(WEIGHT_TIER_META[getWeightTierForItem(item)] || WEIGHT_TIER_META.large).cls} ${isLocked ? "opacity-45 cursor-not-allowed" : ""}">
                       <span>${escapeHtml((WEIGHT_TIER_META[getWeightTierForItem(item)] || WEIGHT_TIER_META.large).short)} ±${getWeightStepForItem(item, item.unit)}</span>
                     </button>
                   </div>
@@ -605,7 +613,7 @@ export function initWorkoutModule(ctx) {
                 }
 
                 <div class="pl-6 space-y-0.5 tabular-nums">
-                  <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted">
+                  <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted">
                     <span>參考 ${escapeHtml(refData.summary)}</span>
                     ${
                       prData.appearances > 0
@@ -613,16 +621,16 @@ export function initWorkoutModule(ctx) {
                         : ""
                     }
                   </div>
-                  ${refData.note ? `<div class="text-[11px] text-muted">上次備註：${escapeHtml(refData.note)}</div>` : ""}
+                  ${refData.note ? `<div class="text-xs text-muted">上次備註：${escapeHtml(refData.note)}</div>` : ""}
                 </div>
               </div>
 
               <div>
-                <input type="text" value="${escapeHtml(item.note)}" data-field="note" data-idx="${idx}" ${isLocked ? "disabled" : ""} placeholder="體感備註" aria-label="體感備註" class="today-input w-full bg-elevated rounded-2xl px-3.5 py-2 text-xs text-ink border-0 ${isLocked ? "opacity-55 cursor-not-allowed" : ""}" />
+                <input type="text" value="${escapeHtml(item.note)}" data-field="note" data-idx="${idx}" ${isLocked ? "disabled" : ""} placeholder="體感備註" aria-label="體感備註" class="today-input w-full bg-elevated rounded-2xl px-3.5 py-2.5 text-[15px] text-ink border-0 ${isLocked ? "opacity-55 cursor-not-allowed" : ""}" />
               </div>
 
               <div class="space-y-1.5">
-                <div class="grid grid-cols-12 gap-2 px-2.5 text-[11px] text-muted font-medium text-center">
+                <div class="grid grid-cols-12 gap-2 px-2.5 text-xs text-muted font-semibold text-center">
                   <div class="col-span-2">組</div>
                   <div class="col-span-4">重量</div>
                   <div class="col-span-4">次數</div>
@@ -631,18 +639,18 @@ export function initWorkoutModule(ctx) {
                 ${rowsHtml}
               </div>
 
-              <div class="pt-2 border-t border-border-subtle flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div class="pt-2 border-t border-border-subtle flex flex-wrap items-center justify-between gap-2 text-sm">
                 <div class="flex items-center gap-2">
                   <button type="button" data-idx="${idx}" ${isLocked ? "disabled" : ""} aria-label="減少一組" class="today-set-remove w-9 h-9 rounded-full bg-elevated text-ink flex items-center justify-center ${rows.length <= 1 || isLocked ? "opacity-40 pointer-events-none" : ""}">
                     ${iconHtml("minus", "w-4 h-4")}
                   </button>
-                  <button type="button" data-idx="${idx}" ${isLocked ? "disabled" : ""} aria-label="新增一組" class="today-set-add ripple-host px-3.5 h-9 rounded-full gb-pill-accent font-bold flex items-center gap-1.5 ${isLocked ? "opacity-40 pointer-events-none" : ""}">
+                  <button type="button" data-idx="${idx}" ${isLocked ? "disabled" : ""} aria-label="新增一組" class="today-set-add ripple-host px-3.5 h-9 rounded-full gb-pill-accent text-sm font-bold flex items-center gap-1.5 ${isLocked ? "opacity-40 pointer-events-none" : ""}">
                     ${iconHtml("plus", "w-3.5 h-3.5")}
                     <span>加一組</span>
                   </button>
-                  <span class="text-[11px] text-muted tabular-nums ml-0.5">${rows.length} 組</span>
+                  <span class="text-xs text-muted tabular-nums ml-0.5">${rows.length} 組</span>
                 </div>
-                <div class="text-[11px] text-muted tabular-nums">
+                <div class="text-xs text-muted tabular-nums">
                   容量 <span id="today-card-vol-${idx}" class="font-bold text-accent"></span>
                 </div>
               </div>
@@ -766,7 +774,7 @@ export function initWorkoutModule(ctx) {
       sel.addEventListener("change", () => {
         const idx = parseInt(sel.dataset.idx, 10);
         todayPlanItems[idx].equip = sel.value;
-        if (sel.value !== "機台 (Machine)") todayPlanItems[idx].customEquip = "";
+        if (sel.value !== "機台") todayPlanItems[idx].customEquip = "";
         syncCurrentRoutineFromToday();
         renderTodayPage();
       });
@@ -1178,6 +1186,7 @@ export function initWorkoutModule(ctx) {
     const display = document.getElementById("session-timer-display");
     const startBtn = document.getElementById("session-start-btn");
     const pauseBtn = document.getElementById("session-pause-btn");
+    const resetBtn = document.getElementById("session-reset-btn");
     const finishBtn = document.getElementById("session-finish-btn");
     const headerPill = document.getElementById("header-workout-pill");
     const headerTime = document.getElementById("header-workout-time");
@@ -1187,40 +1196,45 @@ export function initWorkoutModule(ctx) {
     if (headerTime) headerTime.textContent = clockStr;
 
     if (workoutSession.status === "idle") {
+      showSessionReset = false;
+      if (resetRevealTimer) { clearTimeout(resetRevealTimer); resetRevealTimer = null; }
       if (bar) bar.className = "gb-hero-card p-4 space-y-3";
       if (icon) icon.className = "w-2 h-2 rounded-full bg-muted shrink-0";
-      if (label) { label.textContent = "待機"; label.className = "text-[11px] font-medium text-muted whitespace-nowrap"; }
+      if (label) { label.textContent = "待機"; label.className = "text-xs font-medium text-muted whitespace-nowrap"; }
       startBtn?.classList.remove("hidden");
       pauseBtn?.classList.add("hidden");
+      resetBtn?.classList.add("hidden");
       finishBtn?.classList.add("hidden");
       if (headerPill) { headerPill.classList.add("hidden"); headerPill.classList.remove("flex"); }
     } else if (workoutSession.status === "running") {
       if (bar) bar.className = "gb-hero-card p-4 space-y-3 ring-1 ring-done/40";
       if (icon) icon.className = "w-2 h-2 rounded-full bg-done animate-pulse shrink-0";
-      if (label) { label.textContent = "計時中"; label.className = "text-[11px] font-semibold text-done whitespace-nowrap"; }
+      if (label) { label.textContent = "計時中"; label.className = "text-xs font-semibold text-done whitespace-nowrap"; }
       startBtn?.classList.add("hidden");
       if (pauseBtn) {
         pauseBtn.classList.remove("hidden");
         const pTxt = document.getElementById("session-pause-text");
         const pIco = document.getElementById("session-pause-icon");
         if (pTxt) pTxt.textContent = "暫停";
-        if (pIco) pIco.outerHTML = iconHtml("pause", "w-3.5 h-3.5").replace("<svg", '<svg id="session-pause-icon"');
+        if (pIco) pIco.outerHTML = iconHtml("pause", "w-4 h-4").replace("<svg", '<svg id="session-pause-icon"');
       }
+      if (resetBtn) resetBtn.classList.toggle("hidden", !showSessionReset);
       finishBtn?.classList.remove("hidden");
       if (headerPill) { headerPill.classList.remove("hidden"); headerPill.classList.add("flex"); }
       if (headerDot) headerDot.className = "w-1.5 h-1.5 rounded-full bg-done animate-pulse";
     } else {
       if (bar) bar.className = "gb-hero-card p-4 space-y-3 ring-1 ring-warn/40";
       if (icon) icon.className = "w-2 h-2 rounded-full bg-warn shrink-0";
-      if (label) { label.textContent = "已暫停"; label.className = "text-[11px] font-semibold text-warn whitespace-nowrap"; }
+      if (label) { label.textContent = "已暫停"; label.className = "text-xs font-semibold text-warn whitespace-nowrap"; }
       startBtn?.classList.add("hidden");
       if (pauseBtn) {
         pauseBtn.classList.remove("hidden");
         const pTxt = document.getElementById("session-pause-text");
         const pIco = document.getElementById("session-pause-icon");
         if (pTxt) pTxt.textContent = "繼續";
-        if (pIco) pIco.outerHTML = iconHtml("play", "w-3.5 h-3.5").replace("<svg", '<svg id="session-pause-icon"');
+        if (pIco) pIco.outerHTML = iconHtml("play", "w-4 h-4").replace("<svg", '<svg id="session-pause-icon"');
       }
+      if (resetBtn) resetBtn.classList.toggle("hidden", !showSessionReset);
       finishBtn?.classList.remove("hidden");
       if (headerPill) { headerPill.classList.remove("hidden"); headerPill.classList.add("flex"); }
       if (headerDot) headerDot.className = "w-2 h-2 rounded-full bg-warn";
@@ -1549,8 +1563,58 @@ export function initWorkoutModule(ctx) {
     executeSaveCompletedWorkout();
   });
 
+  function revealSessionReset() {
+    if (workoutSession.status === "idle") return;
+    showSessionReset = true;
+    triggerHaptic(18);
+    renderWorkoutSessionUI();
+    if (resetRevealTimer) clearTimeout(resetRevealTimer);
+    resetRevealTimer = setTimeout(() => {
+      showSessionReset = false;
+      renderWorkoutSessionUI();
+    }, 6000);
+  }
+
   document.getElementById("session-start-btn")?.addEventListener("click", () => startWorkoutSession(false));
-  document.getElementById("session-pause-btn")?.addEventListener("click", togglePauseWorkoutSession);
+  const sessionPauseBtnEl = document.getElementById("session-pause-btn");
+  if (sessionPauseBtnEl) {
+    let pauseHoldTimer = null;
+    let pauseHoldTriggered = false;
+    const clearPauseHold = () => {
+      if (pauseHoldTimer) { clearTimeout(pauseHoldTimer); pauseHoldTimer = null; }
+    };
+    sessionPauseBtnEl.addEventListener("contextmenu", (e) => e.preventDefault());
+    sessionPauseBtnEl.addEventListener("pointerdown", () => {
+      pauseHoldTriggered = false;
+      clearPauseHold();
+      const holdMs = parseInt(state.prefs.holdMs, 10) || 400;
+      pauseHoldTimer = setTimeout(() => {
+        pauseHoldTriggered = true;
+        revealSessionReset();
+      }, holdMs);
+    });
+    sessionPauseBtnEl.addEventListener("pointerup", clearPauseHold);
+    sessionPauseBtnEl.addEventListener("pointercancel", clearPauseHold);
+    sessionPauseBtnEl.addEventListener("pointerleave", clearPauseHold);
+    sessionPauseBtnEl.addEventListener("click", () => {
+      if (pauseHoldTriggered) {
+        pauseHoldTriggered = false;
+        return;
+      }
+      togglePauseWorkoutSession();
+    });
+  }
+  const sessionTimerTriggerEl = document.getElementById("session-timer-trigger");
+  if (sessionTimerTriggerEl) {
+    bindLongPress(sessionTimerTriggerEl, revealSessionReset, () => state.prefs.holdMs);
+  }
+  document.getElementById("session-reset-btn")?.addEventListener("click", () => {
+    showSessionReset = false;
+    if (resetRevealTimer) { clearTimeout(resetRevealTimer); resetRevealTimer = null; }
+    resetWorkoutSession();
+    saveTodayDraft();
+    showToast("已重置訓練計時器");
+  });
   document.getElementById("session-rest-btn")?.addEventListener("click", () => startRestTimer(parseInt(state.prefs.restSec, 10) || 90));
   document.getElementById("session-finish-btn")?.addEventListener("click", requestSaveTodayWorkout);
   document.getElementById("today-save-btn")?.addEventListener("click", requestSaveTodayWorkout);
@@ -1623,7 +1687,7 @@ export function initWorkoutModule(ctx) {
     const wrap = document.getElementById("custom-ex-machine-wrap");
     const codeInp = document.getElementById("custom-ex-machine-code");
     if (!sel || !wrap) return;
-    const isMachine = sel.value === "機台 (Machine)";
+    const isMachine = sel.value === "機台";
     wrap.classList.toggle("hidden", !isMachine);
     if (isMachine && shouldFocus && codeInp) setTimeout(() => codeInp.focus(), 30);
   }
@@ -1763,8 +1827,8 @@ export function initWorkoutModule(ctx) {
       id: "custom_ex_" + Date.now(),
       name,
       cat: document.getElementById("custom-ex-cat")?.value || "胸",
-      equip: rawEquip === "機台 (Machine)" && machineCode ? `機台-${machineCode}` : rawEquip,
-      customEquip: rawEquip === "機台 (Machine)" ? machineCode : "",
+      equip: rawEquip === "機台" && machineCode ? `機台-${machineCode}` : rawEquip,
+      customEquip: rawEquip === "機台" ? machineCode : "",
       weight: parseFloat(document.getElementById("custom-ex-weight")?.value) || 20,
       unit: document.getElementById("custom-ex-unit")?.value || "kg",
       reps: document.getElementById("custom-ex-reps")?.value.trim() || "12",

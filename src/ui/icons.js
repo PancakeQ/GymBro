@@ -32,6 +32,7 @@ import warningFill from "@phosphor-icons/core/assets/fill/warning-circle-fill.sv
 import skipFill from "@phosphor-icons/core/assets/fill/skip-forward-fill.svg?raw";
 import closeBold from "@phosphor-icons/core/assets/bold/x-bold.svg?raw";
 import trophyFill from "@phosphor-icons/core/assets/fill/trophy-fill.svg?raw";
+import resetBold from "@phosphor-icons/core/assets/bold/arrow-counter-clockwise-bold.svg?raw";
 
 const ICONS = {
   "nav-today": barbellRegular,
@@ -66,7 +67,8 @@ const ICONS = {
   warning: warningFill,
   skip: skipFill,
   close: closeBold,
-  trophy: trophyFill
+  trophy: trophyFill,
+  reset: resetBold
 };
 
 export function iconHtml(name, className = "w-5 h-5") {
@@ -99,6 +101,6 @@ export function setBottomNavIcons(activeTab) {
     const slot = btn.querySelector(".mob-tab-icon");
     if (!tab || !slot) return;
     const iconName = tab === activeTab ? `nav-${tab}-fill` : `nav-${tab}`;
-    slot.innerHTML = iconHtml(iconName, "w-5 h-5");
+    slot.innerHTML = iconHtml(iconName, "w-[22px] h-[22px]");
   });
 }

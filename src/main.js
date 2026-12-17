@@ -76,7 +76,7 @@ function bootstrap() {
         ? "mob-tab-btn mob-tab-active flex flex-col items-center justify-center gap-0.5 py-1 rounded-2xl text-accent"
         : "mob-tab-btn flex flex-col items-center justify-center gap-0.5 py-1 rounded-2xl text-muted";
       const label = btn.querySelector("span:last-child");
-      if (label) label.className = on ? "text-[10px] font-bold" : "text-[10px] font-medium";
+      if (label) label.className = on ? "text-xs font-bold" : "text-xs font-medium";
     });
     setBottomNavIcons(tab);
 

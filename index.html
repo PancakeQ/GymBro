@@ -20,8 +20,8 @@
   <header class="gb-header shrink-0 pt-safe z-30 backdrop-blur-md">
     <div class="max-w-5xl mx-auto px-4 sm:px-5 py-2.5 flex items-center justify-between gap-3">
       <div class="flex items-center gap-2.5 min-w-0">
-        <h1 class="text-xl font-extrabold tracking-tight text-ink">GymBro</h1>
-        <button id="header-workout-pill" type="button" class="hidden items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold tabular-nums gb-pill-done border shrink-0">
+        <h1 class="text-2xl font-extrabold tracking-tight text-ink">GymBro</h1>
+        <button id="header-workout-pill" type="button" class="hidden items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold tabular-nums gb-pill-done border shrink-0">
           <span id="header-workout-dot" class="w-1.5 h-1.5 rounded-full bg-done animate-pulse"></span>
           <span id="header-workout-time">00:00</span>
         </button>
@@ -41,7 +41,7 @@
     </div>
   </header>
 
-  <div id="app-scroll" class="app-scroll-pane relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
+  <div id="app-scroll" class="app-scroll-pane no-scrollbar relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
     <main class="max-w-5xl mx-auto px-3.5 sm:px-4 pt-2 pb-44 md:pb-12 space-y-4">
     <!-- Toast Notification -->
     <div id="toast" role="status" aria-live="polite" class="hidden fixed top-14 left-1/2 -translate-x-1/2 z-[98] bg-surface/95 backdrop-blur-md text-ink px-4 py-2 rounded-full shadow-float text-xs sm:text-sm font-semibold whitespace-nowrap max-w-[94vw] items-center gap-2">
@@ -57,44 +57,48 @@
         <div class="flex items-start justify-between gap-3">
           <div class="min-w-0">
             <div class="flex items-center gap-2">
-              <span class="text-xs font-semibold text-muted">今日容量</span>
-              <span id="today-week-total-badge" class="px-2 py-0.5 rounded-full bg-surface/70 text-[11px] font-semibold text-accent tabular-nums">本週 0 次</span>
+              <span class="text-sm font-semibold text-muted">今日容量</span>
+              <span id="today-week-total-badge" class="px-2.5 py-0.5 rounded-full bg-surface/70 text-xs font-semibold text-accent tabular-nums">本週 0 次</span>
             </div>
-            <div id="today-total-volume" class="text-3xl font-extrabold text-ink tabular-nums tracking-tight mt-0.5">0 kg</div>
-            <div class="flex items-center gap-2 text-[11px] text-muted tabular-nums mt-0.5">
+            <div id="today-total-volume" class="text-4xl font-extrabold text-ink tabular-nums tracking-tight mt-0.5">0 kg</div>
+            <div class="flex items-center gap-2 text-xs text-muted tabular-nums mt-1">
               <span><strong id="today-done-count" class="text-done">0</strong>/<span id="today-total-count" class="text-ink">0</span> 動作</span>
               <span>·</span>
               <span id="today-last-volume-ref" class="truncate">上次：尚無紀錄</span>
             </div>
           </div>
 
-          <div class="text-right shrink-0">
+          <div id="session-timer-trigger" class="text-right shrink-0 cursor-pointer select-none longpress-card" title="長按計時器可顯示重置">
             <div class="flex items-center justify-end gap-1.5">
               <span id="session-status-icon" class="w-2 h-2 rounded-full bg-muted shrink-0"></span>
-              <span id="session-status-label" class="text-[11px] font-medium text-muted whitespace-nowrap">待機</span>
+              <span id="session-status-label" class="text-xs font-medium text-muted whitespace-nowrap">待機</span>
             </div>
-            <div id="session-timer-display" class="text-xl font-extrabold text-ink tabular-nums leading-none mt-1">00:00</div>
+            <div id="session-timer-display" class="text-2xl font-extrabold text-ink tabular-nums leading-none mt-1">00:00</div>
           </div>
         </div>
 
         <div class="flex items-center gap-2">
-          <button id="session-start-btn" type="button" class="ripple-host flex-1 h-9 px-3.5 rounded-full bg-accent text-accent-ink text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap">
-            <i data-icon="play" data-icon-class="w-3.5 h-3.5"></i>
+          <button id="session-start-btn" type="button" class="ripple-host flex-1 h-10 px-4 rounded-full bg-accent text-accent-ink text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap">
+            <i data-icon="play" data-icon-class="w-4 h-4"></i>
             <span>開始訓練</span>
           </button>
-          <button id="session-pause-btn" type="button" class="ripple-host hidden flex-1 h-9 px-3 rounded-full bg-surface/90 text-ink text-xs font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap">
-            <i id="session-pause-icon" data-icon="pause" data-icon-class="w-3.5 h-3.5"></i>
+          <button id="session-pause-btn" type="button" class="ripple-host hidden flex-1 h-10 px-3.5 rounded-full bg-surface/90 text-ink text-sm font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap">
+            <i id="session-pause-icon" data-icon="pause" data-icon-class="w-4 h-4"></i>
             <span id="session-pause-text">暫停</span>
           </button>
-          <button id="session-rest-btn" type="button" class="ripple-host h-9 px-3.5 rounded-full bg-surface/80 text-done text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap">
-            <i data-icon="timer" data-icon-class="w-3.5 h-3.5"></i>
+          <button id="session-reset-btn" type="button" class="ripple-host hidden h-10 px-3.5 rounded-full gb-pill-danger text-sm font-bold flex items-center gap-1.5 whitespace-nowrap">
+            <i data-icon="reset" data-icon-class="w-4 h-4"></i>
+            <span>重置</span>
+          </button>
+          <button id="session-rest-btn" type="button" class="ripple-host h-10 px-3.5 rounded-full bg-surface/80 text-done text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap">
+            <i data-icon="timer" data-icon-class="w-4 h-4"></i>
             <span>休息</span>
           </button>
-          <button id="session-finish-btn" type="button" class="ripple-host hidden h-9 px-3.5 rounded-full bg-done text-done-ink text-xs font-bold flex items-center gap-1.5 whitespace-nowrap">
-            <i data-icon="check" data-icon-class="w-3.5 h-3.5"></i>
+          <button id="session-finish-btn" type="button" class="ripple-host hidden h-10 px-3.5 rounded-full bg-done text-done-ink text-sm font-bold flex items-center gap-1.5 whitespace-nowrap">
+            <i data-icon="check" data-icon-class="w-4 h-4"></i>
             <span>完成</span>
           </button>
-          <button id="today-add-ex-btn" type="button" class="ripple-host w-9 h-9 rounded-full bg-surface/80 text-accent flex items-center justify-center shrink-0" title="新增動作" aria-label="新增動作">
+          <button id="today-add-ex-btn" type="button" class="ripple-host w-10 h-10 rounded-full bg-surface/80 text-accent flex items-center justify-center shrink-0" title="新增動作" aria-label="新增動作">
             <i data-icon="plus" data-icon-class="w-4 h-4"></i>
           </button>
         </div>
@@ -103,8 +107,8 @@
       <!-- Date + Routine Selector -->
       <div class="gb-card p-3.5 space-y-2.5">
         <div class="flex items-center justify-between gap-2">
-          <input id="today-date" type="date" aria-label="訓練日期" class="bg-elevated rounded-full px-3 py-1.5 text-ink text-xs font-semibold tabular-nums border-0" />
-          <h2 id="today-plan-subtitle" class="text-xs font-semibold text-muted truncate min-w-0 text-right flex-1"></h2>
+          <input id="today-date" type="date" aria-label="訓練日期" class="bg-elevated rounded-full px-3.5 py-1.5 text-ink text-sm font-semibold tabular-nums border-0" />
+          <h2 id="today-plan-subtitle" class="text-sm font-semibold text-muted truncate min-w-0 text-right flex-1"></h2>
         </div>
         <div id="today-week-pills" class="flex flex-nowrap overflow-x-auto no-scrollbar items-center gap-2 pb-0.5"></div>
       </div>
@@ -126,59 +130,59 @@
       <!-- 4 Bento KPI Cards -->
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3" id="body-kpi-cards">
         <div class="gb-card p-4">
-          <div class="text-xs text-muted font-medium">最新體重</div>
-          <div id="kpi-body-weight" class="text-2xl font-extrabold text-ink mt-1 tabular-nums">-- kg</div>
-          <div id="kpi-body-weight-diff" class="text-[11px] text-muted mt-1"></div>
+          <div class="text-sm text-muted font-medium">最新體重</div>
+          <div id="kpi-body-weight" class="text-3xl font-extrabold text-ink mt-1 tabular-nums">-- kg</div>
+          <div id="kpi-body-weight-diff" class="text-xs text-muted mt-1"></div>
         </div>
         <div class="gb-card p-4">
-          <div class="text-xs text-muted font-medium">體脂率</div>
-          <div id="kpi-body-fat" class="text-2xl font-extrabold text-ink mt-1 tabular-nums">-- %</div>
-          <div id="kpi-body-fat-diff" class="text-[11px] text-muted mt-0.5"></div>
-          <div id="kpi-body-fat-advice" class="text-[11px] text-muted mt-1">10–20%</div>
+          <div class="text-sm text-muted font-medium">體脂率</div>
+          <div id="kpi-body-fat" class="text-3xl font-extrabold text-ink mt-1 tabular-nums">-- %</div>
+          <div id="kpi-body-fat-diff" class="text-xs text-muted mt-0.5"></div>
+          <div id="kpi-body-fat-advice" class="text-xs text-muted mt-1">10–20%</div>
         </div>
         <div class="gb-card p-4">
-          <div class="text-xs text-muted font-medium">淨體重 / 脂肪</div>
-          <div id="kpi-body-lean" class="text-lg sm:text-xl font-extrabold text-done mt-1 tabular-nums">-- / --</div>
+          <div class="text-sm text-muted font-medium">淨體重 / 脂肪</div>
+          <div id="kpi-body-lean" class="text-xl sm:text-2xl font-extrabold text-done mt-1 tabular-nums">-- / --</div>
         </div>
         <div class="gb-card p-4">
-          <div class="text-xs text-muted font-medium">內臟脂肪</div>
-          <div id="kpi-body-visceral" class="text-2xl font-extrabold text-ink mt-1 tabular-nums">--</div>
-          <div id="kpi-body-visceral-status" class="text-[11px] text-muted mt-1">1–9</div>
+          <div class="text-sm text-muted font-medium">內臟脂肪</div>
+          <div id="kpi-body-visceral" class="text-3xl font-extrabold text-ink mt-1 tabular-nums">--</div>
+          <div id="kpi-body-visceral-status" class="text-xs text-muted mt-1">1–9</div>
         </div>
       </div>
 
       <!-- Body Input Form -->
       <div class="gb-card p-4 space-y-3.5">
-        <h2 class="text-sm font-bold text-ink">記錄體態</h2>
-        <div class="grid grid-cols-2 sm:grid-cols-6 gap-2.5 text-xs">
+        <h2 class="text-base font-bold text-ink">記錄體態</h2>
+        <div class="grid grid-cols-2 sm:grid-cols-6 gap-2.5 text-sm">
           <div>
-            <label for="body-date" class="block text-muted mb-1">日期</label>
-            <input id="body-date" type="date" class="w-full bg-elevated rounded-2xl px-3 py-2 text-ink tabular-nums border-0" />
+            <label for="body-date" class="block text-xs text-muted mb-1">日期</label>
+            <input id="body-date" type="date" class="w-full bg-elevated rounded-2xl px-3 py-2 text-ink text-[15px] tabular-nums border-0" />
           </div>
           <div>
-            <label for="body-weight" class="block text-muted mb-1">體重 kg</label>
-            <input id="body-weight" type="number" inputmode="decimal" step="0.1" placeholder="75.0" class="w-full bg-elevated rounded-2xl px-3 py-2 text-ink font-semibold tabular-nums border-0" />
+            <label for="body-weight" class="block text-xs text-muted mb-1">體重 kg</label>
+            <input id="body-weight" type="number" inputmode="decimal" step="0.1" placeholder="75.0" class="w-full bg-elevated rounded-2xl px-3 py-2 text-ink text-[15px] font-semibold tabular-nums border-0" />
           </div>
           <div>
-            <label for="body-fat" class="block text-muted mb-1">體脂 %</label>
-            <input id="body-fat" type="number" inputmode="decimal" step="0.1" placeholder="18.0" class="w-full bg-elevated rounded-2xl px-3 py-2 text-ink font-semibold tabular-nums border-0" />
+            <label for="body-fat" class="block text-xs text-muted mb-1">體脂 %</label>
+            <input id="body-fat" type="number" inputmode="decimal" step="0.1" placeholder="18.0" class="w-full bg-elevated rounded-2xl px-3 py-2 text-ink text-[15px] font-semibold tabular-nums border-0" />
           </div>
           <div>
-            <label for="body-visceral" class="block text-muted mb-1">內臟脂肪</label>
-            <input id="body-visceral" type="number" inputmode="decimal" step="0.5" placeholder="7" class="w-full bg-elevated rounded-2xl px-3 py-2 text-ink font-semibold tabular-nums border-0" />
+            <label for="body-visceral" class="block text-xs text-muted mb-1">內臟脂肪</label>
+            <input id="body-visceral" type="number" inputmode="decimal" step="0.5" placeholder="7" class="w-full bg-elevated rounded-2xl px-3 py-2 text-ink text-[15px] font-semibold tabular-nums border-0" />
           </div>
           <div>
-            <label for="body-muscle" class="block text-muted mb-1">骨骼肌 kg</label>
-            <input id="body-muscle" type="number" inputmode="decimal" step="0.1" placeholder="34.5" class="w-full bg-elevated rounded-2xl px-3 py-2 text-ink tabular-nums border-0" />
+            <label for="body-muscle" class="block text-xs text-muted mb-1">骨骼肌 kg</label>
+            <input id="body-muscle" type="number" inputmode="decimal" step="0.1" placeholder="34.5" class="w-full bg-elevated rounded-2xl px-3 py-2 text-ink text-[15px] tabular-nums border-0" />
           </div>
           <div>
-            <label for="body-waist" class="block text-muted mb-1">腰圍 cm</label>
-            <input id="body-waist" type="number" inputmode="decimal" step="0.5" placeholder="82" class="w-full bg-elevated rounded-2xl px-3 py-2 text-ink tabular-nums border-0" />
+            <label for="body-waist" class="block text-xs text-muted mb-1">腰圍 cm</label>
+            <input id="body-waist" type="number" inputmode="decimal" step="0.5" placeholder="82" class="w-full bg-elevated rounded-2xl px-3 py-2 text-ink text-[15px] tabular-nums border-0" />
           </div>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <input id="body-note" type="text" placeholder="備註" aria-label="體態備註" class="flex-1 min-w-[200px] bg-elevated rounded-2xl px-3.5 py-2 text-xs text-ink border-0" />
-          <button id="body-save-btn" type="button" class="ripple-host gb-cta-primary min-h-[44px] px-5 py-2 rounded-full text-xs sm:text-sm font-bold">
+          <input id="body-note" type="text" placeholder="備註" aria-label="體態備註" class="flex-1 min-w-[200px] bg-elevated rounded-2xl px-3.5 py-2.5 text-[15px] text-ink border-0" />
+          <button id="body-save-btn" type="button" class="ripple-host gb-cta-primary min-h-[44px] px-5 py-2 rounded-full text-sm font-bold">
             儲存體態
           </button>
         </div>
@@ -224,19 +228,19 @@
       <!-- Integrated Body History -->
       <div class="gb-card p-4 space-y-3">
         <div class="flex items-center justify-between gap-2">
-          <h3 class="text-sm font-bold text-ink">體態歷史</h3>
+          <h3 class="text-base font-bold text-ink">體態歷史</h3>
         </div>
-        <div id="body-log-table" class="space-y-2 max-h-[420px] overflow-y-auto text-xs"></div>
+        <div id="body-log-table" class="space-y-2 max-h-[420px] overflow-y-auto no-scrollbar text-sm"></div>
       </div>
     </section>
 
     <!-- SECTION 3: RECORDS (2 SWIPEABLE PAGES: STRENGTH CHARTS + WORKOUT HISTORY) -->
     <section id="section-records" class="hidden space-y-3.5">
       <div class="flex flex-col items-center gap-1.5">
-        <div id="rec-seg-tabs" class="seg-wrap grid-cols-2 bg-surface rounded-full p-1 w-full max-w-[260px] shadow-card" role="tablist" aria-label="紀錄分頁">
+        <div id="rec-seg-tabs" class="seg-wrap grid-cols-2 bg-surface rounded-full p-1 w-full max-w-[280px] shadow-card" role="tablist" aria-label="紀錄分頁">
           <div id="rec-seg-thumb" class="seg-thumb" style="width: calc(50% - 3px); transform: translateX(0%);"></div>
-          <button data-rec-tab="0" role="tab" aria-selected="true" type="button" class="rec-seg-btn relative z-10 min-h-[34px] px-3 py-1 rounded-full text-xs font-bold text-accent-ink transition-colors">力量曲線</button>
-          <button data-rec-tab="1" role="tab" aria-selected="false" type="button" class="rec-seg-btn relative z-10 min-h-[34px] px-3 py-1 rounded-full text-xs font-semibold text-muted hover:text-ink transition-colors">訓練歷史</button>
+          <button data-rec-tab="0" role="tab" aria-selected="true" type="button" class="rec-seg-btn relative z-10 min-h-[38px] px-3 py-1 rounded-full text-sm font-bold text-accent-ink transition-colors">力量曲線</button>
+          <button data-rec-tab="1" role="tab" aria-selected="false" type="button" class="rec-seg-btn relative z-10 min-h-[38px] px-3 py-1 rounded-full text-sm font-semibold text-muted hover:text-ink transition-colors">訓練歷史</button>
         </div>
         <div class="flex items-center gap-1.5 opacity-75" id="rec-dots">
           <button data-rec-dot="0" type="button" aria-label="力量曲線" class="w-4 h-1.5 rounded-full bg-accent transition-[width,background-color]"></button>
@@ -269,38 +273,38 @@
           <div id="record-page-strength" class="w-full shrink-0 space-y-4">
             <div class="gb-card p-4 space-y-3.5">
               <div class="flex items-center justify-between gap-2">
-                <h2 class="text-base font-bold text-ink">訓練容量</h2>
-                <div id="strength-granularity-pills" class="seg-wrap grid-cols-3 bg-elevated rounded-full p-0.5 w-36 text-[11px]">
+                <h2 class="text-base sm:text-lg font-bold text-ink">訓練容量</h2>
+                <div id="strength-granularity-pills" class="seg-wrap grid-cols-3 bg-elevated rounded-full p-0.5 w-40 text-xs">
                   <div id="gran-seg-thumb" class="seg-thumb" style="width: calc(33.333% - 2px); transform: translateX(0%);"></div>
-                  <button data-gran="day" type="button" class="gran-btn relative z-10 py-1 rounded-full font-bold text-accent-ink transition-colors">日</button>
-                  <button data-gran="week" type="button" class="gran-btn relative z-10 py-1 rounded-full font-semibold text-muted hover:text-ink transition-colors">週</button>
-                  <button data-gran="month" type="button" class="gran-btn relative z-10 py-1 rounded-full font-semibold text-muted hover:text-ink transition-colors">月</button>
+                  <button data-gran="day" type="button" class="gran-btn relative z-10 py-1.5 rounded-full font-bold text-accent-ink transition-colors">日</button>
+                  <button data-gran="week" type="button" class="gran-btn relative z-10 py-1.5 rounded-full font-semibold text-muted hover:text-ink transition-colors">週</button>
+                  <button data-gran="month" type="button" class="gran-btn relative z-10 py-1.5 rounded-full font-semibold text-muted hover:text-ink transition-colors">月</button>
                 </div>
               </div>
 
               <div class="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar" id="strength-part-pills">
-                <button data-part="all" type="button" class="part-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-accent text-accent-ink whitespace-nowrap">全部主項</button>
-                <button data-part="下肢" type="button" class="part-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-elevated text-muted hover:text-ink whitespace-nowrap">下肢</button>
-                <button data-part="胸" type="button" class="part-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-elevated text-muted hover:text-ink whitespace-nowrap">胸</button>
-                <button data-part="背" type="button" class="part-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-elevated text-muted hover:text-ink whitespace-nowrap">背</button>
-                <button data-part="肩" type="button" class="part-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-elevated text-muted hover:text-ink whitespace-nowrap">肩</button>
-                <button data-part="手臂" type="button" class="part-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-elevated text-muted hover:text-ink whitespace-nowrap">手臂</button>
-                <button data-part="核心" type="button" class="part-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-elevated text-muted hover:text-ink whitespace-nowrap">核心</button>
+                <button data-part="all" type="button" class="part-btn px-4 py-1.5 rounded-full text-sm font-bold bg-accent text-accent-ink whitespace-nowrap">全部主項</button>
+                <button data-part="下肢" type="button" class="part-btn px-4 py-1.5 rounded-full text-sm font-semibold bg-elevated text-muted hover:text-ink whitespace-nowrap">下肢</button>
+                <button data-part="胸" type="button" class="part-btn px-4 py-1.5 rounded-full text-sm font-semibold bg-elevated text-muted hover:text-ink whitespace-nowrap">胸</button>
+                <button data-part="背" type="button" class="part-btn px-4 py-1.5 rounded-full text-sm font-semibold bg-elevated text-muted hover:text-ink whitespace-nowrap">背</button>
+                <button data-part="肩" type="button" class="part-btn px-4 py-1.5 rounded-full text-sm font-semibold bg-elevated text-muted hover:text-ink whitespace-nowrap">肩</button>
+                <button data-part="手臂" type="button" class="part-btn px-4 py-1.5 rounded-full text-sm font-semibold bg-elevated text-muted hover:text-ink whitespace-nowrap">手臂</button>
+                <button data-part="核心" type="button" class="part-btn px-4 py-1.5 rounded-full text-sm font-semibold bg-elevated text-muted hover:text-ink whitespace-nowrap">核心</button>
               </div>
 
               <div class="grid grid-cols-3 gap-2 text-xs">
                 <div class="gb-tile p-3">
-                  <div id="part-kpi-latest-label" class="text-muted text-[11px]">最近單日</div>
-                  <div id="part-kpi-latest-vol" class="text-base sm:text-lg font-extrabold text-accent mt-0.5 tabular-nums">--</div>
+                  <div id="part-kpi-latest-label" class="text-muted text-xs">最近單日</div>
+                  <div id="part-kpi-latest-vol" class="text-lg sm:text-xl font-extrabold text-accent mt-0.5 tabular-nums">--</div>
                 </div>
                 <div class="gb-tile p-3">
-                  <div class="text-muted text-[11px]">區間最高</div>
-                  <div id="part-kpi-peak-vol" class="text-base sm:text-lg font-extrabold text-done mt-0.5 tabular-nums">--</div>
+                  <div class="text-muted text-xs">區間最高</div>
+                  <div id="part-kpi-peak-vol" class="text-lg sm:text-xl font-extrabold text-done mt-0.5 tabular-nums">--</div>
                 </div>
                 <div class="gb-tile p-3">
-                  <div class="text-muted text-[11px]">容量成長</div>
-                  <div id="part-kpi-growth" class="text-base sm:text-lg font-extrabold text-ink mt-0.5 tabular-nums">--</div>
-                  <div id="part-kpi-growth-sub" class="text-[10px] text-muted mt-0.5">較前日</div>
+                  <div class="text-muted text-xs">容量成長</div>
+                  <div id="part-kpi-growth" class="text-lg sm:text-xl font-extrabold text-ink mt-0.5 tabular-nums">--</div>
+                  <div id="part-kpi-growth-sub" class="text-xs text-muted mt-0.5">較前日</div>
                 </div>
               </div>
 
@@ -311,22 +315,22 @@
 
             <div class="gb-card p-4 space-y-3.5">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <h3 class="text-sm sm:text-base font-bold text-ink">單項動作</h3>
-                <select id="volume-exercise-select" aria-label="選擇動作" class="bg-elevated rounded-full px-3.5 py-1.5 text-xs font-semibold text-ink max-w-[220px] sm:max-w-[260px] truncate border-0"></select>
+                <h3 class="text-base sm:text-lg font-bold text-ink">單項動作</h3>
+                <select id="volume-exercise-select" aria-label="選擇動作" class="bg-elevated rounded-full px-3.5 py-1.5 text-sm font-semibold text-ink max-w-[220px] sm:max-w-[260px] truncate border-0"></select>
               </div>
               <div class="grid grid-cols-3 gap-2 text-xs">
                 <div class="gb-tile p-3">
-                  <div class="text-muted text-[11px]">最高重量</div>
-                  <div id="ex-kpi-max-weight" class="text-sm sm:text-base font-extrabold text-highlight mt-0.5 tabular-nums">--</div>
-                  <div id="ex-kpi-max-weight-date" class="text-[10px] text-muted mt-0.5 truncate"></div>
+                  <div class="text-muted text-xs">最高重量</div>
+                  <div id="ex-kpi-max-weight" class="text-lg sm:text-xl font-extrabold text-highlight mt-0.5 tabular-nums">--</div>
+                  <div id="ex-kpi-max-weight-date" class="text-xs text-muted mt-0.5 truncate"></div>
                 </div>
                 <div class="gb-tile p-3">
-                  <div class="text-muted text-[11px]">估算 1RM</div>
-                  <div id="ex-kpi-best-1rm" class="text-sm sm:text-base font-extrabold text-accent mt-0.5 tabular-nums">--</div>
+                  <div class="text-muted text-xs">估算 1RM</div>
+                  <div id="ex-kpi-best-1rm" class="text-lg sm:text-xl font-extrabold text-accent mt-0.5 tabular-nums">--</div>
                 </div>
                 <div class="gb-tile p-3">
-                  <div class="text-muted text-[11px]">最高容量</div>
-                  <div id="ex-kpi-peak-vol" class="text-sm sm:text-base font-extrabold text-done mt-0.5 tabular-nums">--</div>
+                  <div class="text-muted text-xs">最高容量</div>
+                  <div id="ex-kpi-peak-vol" class="text-lg sm:text-xl font-extrabold text-done mt-0.5 tabular-nums">--</div>
                 </div>
               </div>
               <div class="relative h-60">
@@ -356,20 +360,20 @@
       <!-- Bento Nutrition Hero Card -->
       <div class="gb-hero-card p-4 space-y-3.5">
         <div class="flex items-center justify-between gap-2">
-          <h2 class="text-sm font-bold text-ink">當日營養</h2>
+          <h2 class="text-base font-bold text-ink">當日營養</h2>
           <div class="flex items-center gap-1.5">
             <label for="log-date" class="sr-only">選擇日期</label>
-            <input id="log-date" type="date" class="bg-surface/80 rounded-full px-3 py-1 text-xs text-ink font-semibold tabular-nums border-0" />
+            <input id="log-date" type="date" class="bg-surface/80 rounded-full px-3.5 py-1.5 text-sm text-ink font-semibold tabular-nums border-0" />
           </div>
         </div>
 
         <div class="space-y-3">
           <div class="space-y-1.5">
-            <div class="flex items-baseline justify-between gap-2 text-xs">
+            <div class="flex items-baseline justify-between gap-2 text-sm">
               <span class="font-semibold text-muted">熱量</span>
               <div class="flex items-center gap-2 tabular-nums">
-                <span id="nut-prog-kcal-text" class="text-base font-extrabold text-ink">0 / 2,313 kcal</span>
-                <span id="nut-prog-kcal-rem" class="text-[11px] font-semibold text-accent">剩 2,313</span>
+                <span id="nut-prog-kcal-text" class="text-xl font-extrabold text-ink">0 / 2,313 kcal</span>
+                <span id="nut-prog-kcal-rem" class="text-xs font-semibold text-accent">剩 2,313</span>
               </div>
             </div>
             <div class="w-full h-2.5 bg-surface/60 rounded-full overflow-hidden">
@@ -378,11 +382,11 @@
           </div>
 
           <div class="space-y-1.5">
-            <div class="flex items-baseline justify-between gap-2 text-xs">
+            <div class="flex items-baseline justify-between gap-2 text-sm">
               <span class="font-semibold text-muted">蛋白質</span>
               <div class="flex items-center gap-2 tabular-nums">
-                <span id="nut-prog-prot-text" class="text-sm font-extrabold text-done">0 / 150 g</span>
-                <span id="nut-prog-prot-rem" class="text-[11px] text-muted">差 150 g</span>
+                <span id="nut-prog-prot-text" class="text-base font-extrabold text-done">0 / 150 g</span>
+                <span id="nut-prog-prot-rem" class="text-xs text-muted">差 150 g</span>
               </div>
             </div>
             <div class="w-full h-2 bg-surface/60 rounded-full overflow-hidden">
@@ -460,8 +464,8 @@
             <h4 class="text-xs font-semibold text-muted">近期匯總</h4>
             <button id="nut-clear-all-btn" type="button" class="hidden text-[11px] text-danger font-semibold">清除全部</button>
           </div>
-          <div class="space-y-1.5 max-h-[260px] overflow-y-auto" id="nut-log-list">
-            <div class="text-xs text-muted">尚無紀錄</div>
+          <div class="space-y-1.5 max-h-[260px] overflow-y-auto no-scrollbar" id="nut-log-list">
+            <div class="text-sm text-muted">尚無紀錄</div>
           </div>
         </div>
       </div>
@@ -752,19 +756,19 @@
     <div class="grid grid-cols-4 gap-1 max-w-lg mx-auto">
       <button data-mob-tab="today" type="button" class="mob-tab-btn mob-tab-active flex flex-col items-center justify-center gap-0.5 py-1 rounded-2xl text-accent">
         <span class="mob-tab-pill mob-tab-icon px-4 py-1 rounded-full flex items-center justify-center"></span>
-        <span class="text-[10px] font-bold">訓練</span>
+        <span class="text-xs font-bold">訓練</span>
       </button>
       <button data-mob-tab="body" type="button" class="mob-tab-btn flex flex-col items-center justify-center gap-0.5 py-1 rounded-2xl text-muted">
         <span class="mob-tab-pill mob-tab-icon px-4 py-1 rounded-full flex items-center justify-center"></span>
-        <span class="text-[10px] font-medium">體態</span>
+        <span class="text-xs font-medium">體態</span>
       </button>
       <button data-mob-tab="records" type="button" class="mob-tab-btn flex flex-col items-center justify-center gap-0.5 py-1 rounded-2xl text-muted">
         <span class="mob-tab-pill mob-tab-icon px-4 py-1 rounded-full flex items-center justify-center"></span>
-        <span class="text-[10px] font-medium">紀錄</span>
+        <span class="text-xs font-medium">紀錄</span>
       </button>
       <button data-mob-tab="nutrition" type="button" class="mob-tab-btn flex flex-col items-center justify-center gap-0.5 py-1 rounded-2xl text-muted">
         <span class="mob-tab-pill mob-tab-icon px-4 py-1 rounded-full flex items-center justify-center"></span>
-        <span class="text-[10px] font-medium">營養</span>
+        <span class="text-xs font-medium">營養</span>
       </button>
     </div>
   </nav>
@@ -845,7 +849,7 @@
         </div>
         <div>
           <label for="new-combo-short" class="block text-muted mb-1">課表名稱</label>
-          <input id="new-combo-short" type="text" placeholder="Push 推 / Upper A" class="w-full bg-elevated rounded-2xl px-3.5 py-2 text-ink border-0" />
+          <input id="new-combo-short" type="text" placeholder="推日 / 上肢 A" class="w-full bg-elevated rounded-2xl px-3.5 py-2 text-ink border-0" />
         </div>
         <div>
           <label for="new-combo-title" class="block text-muted mb-1">課表說明</label>
@@ -914,7 +918,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           <div>
             <label for="custom-ex-name" class="block text-muted mb-1">動作名稱</label>
-            <input id="custom-ex-name" type="text" placeholder="Leg Press 腿推" class="w-full bg-surface rounded-xl px-3 py-1.5 text-ink border-0" />
+            <input id="custom-ex-name" type="text" placeholder="腿推" class="w-full bg-surface rounded-xl px-3 py-1.5 text-ink border-0" />
           </div>
           <div>
             <label for="custom-ex-cat" class="block text-muted mb-1">肌群</label>
@@ -988,11 +992,11 @@
           </div>
           <div id="modal-equips" class="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar">
             <button data-equip="all" type="button" class="equip-filter-btn px-3 py-1 rounded-full text-xs font-bold bg-done text-done-ink whitespace-nowrap shrink-0">全部</button>
-            <button data-equip="啞鈴 (Dumbbell)" type="button" class="equip-filter-btn px-3 py-1 rounded-full text-xs font-medium bg-elevated text-muted whitespace-nowrap shrink-0">啞鈴</button>
-            <button data-equip="槓鈴 (Barbell)" type="button" class="equip-filter-btn px-3 py-1 rounded-full text-xs font-medium bg-elevated text-muted whitespace-nowrap shrink-0">槓鈴</button>
-            <button data-equip="徒手 (Bodyweight)" type="button" class="equip-filter-btn px-3 py-1 rounded-full text-xs font-medium bg-elevated text-muted whitespace-nowrap shrink-0">徒手</button>
-            <button data-equip="機台 (Machine)" type="button" class="equip-filter-btn px-3 py-1 rounded-full text-xs font-medium bg-elevated text-muted whitespace-nowrap shrink-0">機台</button>
-            <button data-equip="Cable / 滑輪" type="button" class="equip-filter-btn px-3 py-1 rounded-full text-xs font-medium bg-elevated text-muted whitespace-nowrap shrink-0">滑輪</button>
+            <button data-equip="啞鈴" type="button" class="equip-filter-btn px-3 py-1 rounded-full text-xs font-medium bg-elevated text-muted whitespace-nowrap shrink-0">啞鈴</button>
+            <button data-equip="槓鈴" type="button" class="equip-filter-btn px-3 py-1 rounded-full text-xs font-medium bg-elevated text-muted whitespace-nowrap shrink-0">槓鈴</button>
+            <button data-equip="徒手" type="button" class="equip-filter-btn px-3 py-1 rounded-full text-xs font-medium bg-elevated text-muted whitespace-nowrap shrink-0">徒手</button>
+            <button data-equip="機台" type="button" class="equip-filter-btn px-3 py-1 rounded-full text-xs font-medium bg-elevated text-muted whitespace-nowrap shrink-0">機台</button>
+            <button data-equip="滑輪" type="button" class="equip-filter-btn px-3 py-1 rounded-full text-xs font-medium bg-elevated text-muted whitespace-nowrap shrink-0">滑輪</button>
           </div>
         </div>
       </div>
@@ -1082,7 +1086,7 @@
           <i data-icon="trophy" data-icon-class="w-4 h-4"></i>
           <span>突破個人紀錄 (PR)</span>
         </div>
-        <div id="summary-pr-list" class="space-y-1.5 max-h-40 overflow-y-auto text-xs"></div>
+        <div id="summary-pr-list" class="space-y-1.5 max-h-40 overflow-y-auto no-scrollbar text-xs"></div>
       </div>
 
       <button id="summary-close-btn" type="button" class="ripple-host gb-cta-primary w-full min-h-[46px] py-2.5 rounded-full text-sm font-bold">
@@ -1140,7 +1144,7 @@
       <div class="p-3.5 border-b border-border-subtle space-y-2.5">
         <div class="relative">
           <i data-icon="search" data-icon-class="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-          <input id="food-search-input" type="text" placeholder="搜尋雞胸、Costco、全聯、蔬菜、便當" aria-label="搜尋食物庫" class="w-full bg-elevated rounded-full pl-10 pr-4 py-2 text-xs text-ink border-0" />
+          <input id="food-search-input" type="text" placeholder="搜尋雞胸、超商、蔬菜、便當" aria-label="搜尋食物庫" class="w-full bg-elevated rounded-full pl-10 pr-4 py-2 text-sm text-ink border-0" />
         </div>
         <div id="food-search-cats" class="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar">
           <button data-fcat="all" type="button" class="food-cat-btn px-3 py-1 rounded-full text-xs font-bold bg-accent text-accent-ink whitespace-nowrap shrink-0">全部</button>

@@ -63,9 +63,18 @@
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
 }
 
-.app-scroll-pane {
+.app-scroll-pane,
+.sheet-scroll {
   overscroll-behavior-y: contain;
   -webkit-overflow-scrolling: touch;
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.app-scroll-pane::-webkit-scrollbar,
+.sheet-scroll::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 .rest-bar-offset {
@@ -79,6 +88,8 @@
 
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+  width: 0;
+  height: 0;
 }
 .no-scrollbar {
   -ms-overflow-style: none;

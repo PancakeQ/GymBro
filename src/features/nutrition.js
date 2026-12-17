@@ -138,8 +138,8 @@ export function initNutritionModule(ctx) {
         return `
           <div class="relative group">
             <button type="button" data-preset-idx="${idx}" class="nut-preset-tap longpress-card ripple-host w-full min-h-[54px] text-left gb-tile hover:opacity-90 pl-3.5 pr-7 py-2.5 select-none">
-              <div class="text-xs font-bold text-ink truncate">${escapeHtml(p.name)}</div>
-              <div class="text-[11px] text-muted tabular-nums truncate mt-0.5">${p.kcal} kcal · <span class="text-done font-semibold">P${p.prot}g</span>${optMacro}</div>
+              <div class="text-sm font-bold text-ink truncate">${escapeHtml(p.name)}</div>
+              <div class="text-xs text-muted tabular-nums truncate mt-0.5">${p.kcal} kcal · <span class="text-done font-semibold">P${p.prot}g</span>${optMacro}</div>
             </button>
             <button type="button" data-preset-del="${idx}" aria-label="刪除快捷 ${escapeHtml(p.name)}" title="移除此快捷" class="nut-preset-del absolute top-1.5 right-1.5 w-6 h-6 rounded-full text-muted hover:text-danger flex items-center justify-center">${iconHtml("close", "w-3 h-3")}</button>
           </div>
@@ -256,8 +256,8 @@ export function initNutritionModule(ctx) {
     const kbEl = document.getElementById("nut-prog-kcal-bar");
     if (ktEl) ktEl.textContent = `${sumKcal.toLocaleString()} / ${targetKcal.toLocaleString()} kcal`;
     if (krEl) {
-      krEl.textContent = kcalDiff >= 0 ? `剩餘 ${kcalDiff.toLocaleString()}` : `超出 ${Math.abs(kcalDiff).toLocaleString()}`;
-      krEl.className = kcalDiff >= 0 ? "text-[11px] text-muted" : "text-[11px] text-warn font-semibold";
+      krEl.textContent = kcalDiff >= 0 ? `剩 ${kcalDiff.toLocaleString()}` : `超 ${Math.abs(kcalDiff).toLocaleString()}`;
+      krEl.className = kcalDiff >= 0 ? "text-xs font-semibold text-accent" : "text-xs text-warn font-semibold";
     }
     if (kbEl) {
       kbEl.style.width = `${kcalPct}%`;
@@ -272,8 +272,8 @@ export function initNutritionModule(ctx) {
     const pbEl = document.getElementById("nut-prog-prot-bar");
     if (ptEl) ptEl.textContent = `${sumProt} / ${proteinG} g`;
     if (prEl) {
-      prEl.textContent = protDiff > 0 ? `還差 ${protDiff} g` : "已達標";
-      prEl.className = protDiff > 0 ? "text-[11px] text-muted" : "text-[11px] text-done font-semibold";
+      prEl.textContent = protDiff > 0 ? `差 ${protDiff} g` : "達標";
+      prEl.className = protDiff > 0 ? "text-xs text-muted" : "text-xs text-done font-semibold";
     }
     if (pbEl) pbEl.style.width = `${protPct}%`;
 

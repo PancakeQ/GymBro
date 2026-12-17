@@ -1,5 +1,6 @@
 import { DEFAULT_ROUTINES, DEFAULT_ROUTINE_TEMPLATES } from "../data/routines.js";
 import { DEFAULT_NUTRITION_PRESETS } from "../data/foods.js";
+import { BASE_EXERCISE_LIBRARY } from "../data/exercises.js";
 
 export const STORAGE_KEYS = {
   workoutLogs: "gymbro_v2_workout_logs",
@@ -209,7 +210,85 @@ export function applyBackupDataToState(state, data) {
     safeSaveStorage(STORAGE_KEYS.customExercises, state.customExercises);
   }
   if (Array.isArray(data.routines) && data.routines.length) {
-    state.routines = data.routines;
+    const knownMap = new Map();
+    [...BASE_EXERCISE_LIBRARY, ...state.customExercises].forEach((ex) => {
+      if (ex && ex.id) knownMap.set(ex.id, ex);
+    });
+
+    const logByLibId = new Map();
+    [...state.workoutLogs]
+      .sort((a, b) => (b.date || "").localeCompare(a.date || ""))
+      .forEach((log) => {
+        (log.items || []).forEach((it) => {
+          if (it && it.libId && !logByLibId.has(it.libId)) {
+            logByLibId.set(it.libId, it);
+          }
+        });
+      });
+
+    const resolvedRoutines = data.routines
+      .map((r) => {
+        if (!r || typeof r !== "object") return null;
+        if (Array.isArray(r.cards) && r.cards.length > 0) return r;
+        const ids = Array.isArray(r.ids) ? r.ids : [];
+        if (!ids.length) return null;
+
+        const hasLegacyOnlyId = ids.some((id) => !knownMap.has(id) && logByLibId.has(id));
+        const validIds = ids.filter((id) => knownMap.has(id) || logByLibId.has(id));
+        if (!validIds.length) return null;
+
+        if (!hasLegacyOnlyId) {
+          return { ...r, ids: validIds };
+        }
+
+        const cards = validIds
+          .map((id) => {
+            const lib = knownMap.get(id);
+            if (lib) {
+              return {
+                libId: lib.id,
+                name: lib.name,
+                cat: lib.cat || "其他",
+                equip: lib.equip || "槓鈴",
+                customEquip: "",
+                weight: lib.weight ?? 20,
+                unit: lib.unit || "kg",
+                weightTier: lib.weightTier || "",
+                reps: String(lib.reps ?? "10"),
+                sets: lib.sets || 4,
+                cue: lib.cue || "保持動作控制與呼吸節奏"
+              };
+            }
+            const hit = logByLibId.get(id);
+            if (!hit) return null;
+            const rawName = String(hit.rawName || hit.name || "").replace(/\s*\([^)]*\)\s*$/, "").trim() || "自訂動作";
+            const repsStr = Array.isArray(hit.setRows) && hit.setRows.length
+              ? hit.setRows.map((row) => row.reps).join(",")
+              : String(hit.repsRaw || hit.reps || "10");
+            const setsCount = Array.isArray(hit.setRows) && hit.setRows.length ? hit.setRows.length : hit.sets || 4;
+            return {
+              libId: hit.libId || "custom",
+              name: rawName,
+              cat: hit.cat || "其他",
+              equip: hit.equip || "槓鈴",
+              customEquip: hit.customEquip || "",
+              weight: parseFloat(hit.weight) || 20,
+              unit: hit.unit || "kg",
+              weightTier: hit.weightTier || "",
+              reps: repsStr,
+              sets: setsCount,
+              cue: "保持動作控制與呼吸節奏"
+            };
+          })
+          .filter(Boolean);
+
+        return cards.length ? { ...r, ids: validIds, cards } : null;
+      })
+      .filter(Boolean);
+
+    state.routines = resolvedRoutines.length
+      ? resolvedRoutines
+      : JSON.parse(JSON.stringify(DEFAULT_ROUTINES));
     safeSaveStorage(STORAGE_KEYS.routines, state.routines);
   }
   if (Array.isArray(data.routineTemplates)) {

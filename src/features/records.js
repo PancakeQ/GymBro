@@ -215,11 +215,11 @@ export function initRecordsModule(ctx) {
           }
         },
         scales: {
-          x: { ticks: { color: theme.tick, font: { size: 11 } }, grid: { color: theme.grid } },
+          x: { ticks: { color: theme.tick, font: { size: 12 } }, grid: { color: theme.grid } },
           y: {
-            ticks: { color: theme.tick, font: { size: 11 } },
+            ticks: { color: theme.tick, font: { size: 12 } },
             grid: { color: theme.grid },
-            title: { display: true, text: "容量 (kg)", color: theme.tick, font: { size: 11 } }
+            title: { display: true, text: "容量 (kg)", color: theme.tick, font: { size: 12 } }
           }
         }
       }
@@ -341,14 +341,14 @@ export function initRecordsModule(ctx) {
         if (prev > 0) {
           const pct = ((cur - prev) / prev) * 100;
           growthEl.textContent = `${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%`;
-          growthEl.className = `text-base sm:text-lg font-extrabold mt-0.5 tabular-nums ${pct >= 0 ? "text-done" : "text-warn"}`;
+          growthEl.className = `text-lg sm:text-xl font-extrabold mt-0.5 tabular-nums ${pct >= 0 ? "text-done" : "text-warn"}`;
         } else {
           growthEl.textContent = "--";
-          growthEl.className = "text-base sm:text-lg font-extrabold text-muted mt-0.5 tabular-nums";
+          growthEl.className = "text-lg sm:text-xl font-extrabold text-muted mt-0.5 tabular-nums";
         }
       } else {
         growthEl.textContent = "--";
-        growthEl.className = "text-base sm:text-lg font-extrabold text-muted mt-0.5 tabular-nums";
+        growthEl.className = "text-lg sm:text-xl font-extrabold text-muted mt-0.5 tabular-nums";
       }
     }
 
@@ -358,8 +358,8 @@ export function initRecordsModule(ctx) {
     document.querySelectorAll(".gran-btn").forEach((b) => {
       const on = b.dataset.gran === activeGranularity;
       b.className = on
-        ? "gran-btn relative z-10 py-1 rounded-full font-bold text-accent-ink transition-colors"
-        : "gran-btn relative z-10 py-1 rounded-full font-semibold text-muted hover:text-ink transition-colors";
+        ? "gran-btn relative z-10 py-1.5 rounded-full font-bold text-accent-ink transition-colors"
+        : "gran-btn relative z-10 py-1.5 rounded-full font-semibold text-muted hover:text-ink transition-colors";
     });
 
     if (strengthChartInstance) strengthChartInstance.destroy();
@@ -380,11 +380,11 @@ export function initRecordsModule(ctx) {
           }
         },
         scales: {
-          x: { ticks: { color: theme.tick, font: { size: 11 } }, grid: { color: theme.grid } },
+          x: { ticks: { color: theme.tick, font: { size: 12 } }, grid: { color: theme.grid } },
           y: {
-            ticks: { color: theme.tick, font: { size: 11 } },
+            ticks: { color: theme.tick, font: { size: 12 } },
             grid: { color: theme.grid },
-            title: { display: true, text: "總訓練容量 (kg)", color: theme.tick, font: { size: 11 } }
+            title: { display: true, text: "總訓練容量 (kg)", color: theme.tick, font: { size: 12 } }
           }
         }
       }
@@ -686,8 +686,8 @@ export function initRecordsModule(ctx) {
       const isActive = idx === activeRecordPage;
       b.setAttribute("aria-selected", isActive ? "true" : "false");
       b.className = isActive
-        ? "rec-seg-btn relative z-10 min-h-[34px] px-3 py-1 rounded-full text-xs font-bold text-accent-ink transition-colors"
-        : "rec-seg-btn relative z-10 min-h-[34px] px-3 py-1 rounded-full text-xs font-semibold text-muted hover:text-ink transition-colors";
+        ? "rec-seg-btn relative z-10 min-h-[38px] px-3 py-1 rounded-full text-sm font-bold text-accent-ink transition-colors"
+        : "rec-seg-btn relative z-10 min-h-[38px] px-3 py-1 rounded-full text-sm font-semibold text-muted hover:text-ink transition-colors";
     });
 
     if (activeRecordPage === 0) renderCharts();
@@ -786,8 +786,8 @@ export function initRecordsModule(ctx) {
       document.querySelectorAll(".part-btn").forEach((b) => {
         const on = b.dataset.part === activeStrengthPart;
         b.className = on
-          ? "part-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-accent text-accent-ink whitespace-nowrap"
-          : "part-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-elevated text-muted hover:text-ink whitespace-nowrap";
+          ? "part-btn px-4 py-1.5 rounded-full text-sm font-bold bg-accent text-accent-ink whitespace-nowrap"
+          : "part-btn px-4 py-1.5 rounded-full text-sm font-semibold bg-elevated text-muted hover:text-ink whitespace-nowrap";
       });
       renderCharts();
     });

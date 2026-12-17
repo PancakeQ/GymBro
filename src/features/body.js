@@ -22,18 +22,18 @@ export function getHealthRangesForGender(gender) {
 function getBodyFatAdvice(fatPct, gender) {
   const r = getHealthRangesForGender(gender);
   if (isNaN(fatPct)) {
-    return { text: `${r.fatMin}–${r.fatMax}%`, cls: "text-[11px] text-muted mt-1" };
+    return { text: `${r.fatMin}–${r.fatMax}%`, cls: "text-xs text-muted mt-1" };
   }
   if (fatPct < r.fatMin) {
-    return { text: `偏低 · ${r.fatMin}–${r.fatMax}%`, cls: "text-[11px] text-accent mt-1" };
+    return { text: `偏低 · ${r.fatMin}–${r.fatMax}%`, cls: "text-xs text-accent mt-1" };
   }
   if (fatPct <= r.fatMax) {
-    return { text: `標準 · ${r.fatMin}–${r.fatMax}%`, cls: "text-[11px] text-done mt-1" };
+    return { text: `標準 · ${r.fatMin}–${r.fatMax}%`, cls: "text-xs text-done mt-1" };
   }
   if (fatPct <= r.fatHigh) {
-    return { text: `略高 · ${r.fatMin}–${r.fatMax}%`, cls: "text-[11px] text-warn mt-1" };
+    return { text: `略高 · ${r.fatMin}–${r.fatMax}%`, cls: "text-xs text-warn mt-1" };
   }
-  return { text: `偏高 · >${r.fatHigh}%`, cls: "text-[11px] text-danger mt-1" };
+  return { text: `偏高 · >${r.fatHigh}%`, cls: "text-xs text-danger mt-1" };
 }
 
 export function initBodyModule(ctx) {
@@ -138,11 +138,11 @@ export function initBodyModule(ctx) {
           }
         },
         scales: {
-          x: { ticks: { color: theme.tick, font: { size: 11 } }, grid: { color: theme.grid } },
+          x: { ticks: { color: theme.tick, font: { size: 12 } }, grid: { color: theme.grid } },
           y: {
-            ticks: { color: theme.tick, font: { size: 11 } },
+            ticks: { color: theme.tick, font: { size: 12 } },
             grid: { color: theme.grid },
-            title: { display: true, text: meta.unit, color: theme.tick, font: { size: 11 } }
+            title: { display: true, text: meta.unit, color: theme.tick, font: { size: 12 } }
           }
         }
       }
