@@ -7,23 +7,23 @@ export default {
   theme: {
     extend: {
       colors: {
-        canvas: "var(--gb-canvas)",
-        surface: "var(--gb-surface)",
-        elevated: "var(--gb-elevated)",
+        canvas: "rgb(var(--gb-canvas-rgb) / <alpha-value>)",
+        surface: "rgb(var(--gb-surface-rgb) / <alpha-value>)",
+        elevated: "rgb(var(--gb-elevated-rgb) / <alpha-value>)",
         "border-subtle": "var(--gb-border)",
         "border-strong": "var(--gb-border-strong)",
-        ink: "var(--gb-ink)",
-        muted: "var(--gb-muted)",
-        accent: "var(--gb-accent)",
-        "accent-ink": "var(--gb-accent-ink)",
-        highlight: "var(--gb-highlight)",
-        "highlight-ink": "var(--gb-highlight-ink)",
-        done: "var(--gb-done)",
-        "done-ink": "var(--gb-done-ink)",
-        warn: "var(--gb-warn)",
-        "warn-ink": "var(--gb-warn-ink)",
-        danger: "var(--gb-danger)",
-        "danger-ink": "var(--gb-danger-ink)"
+        ink: "rgb(var(--gb-ink-rgb) / <alpha-value>)",
+        muted: "rgb(var(--gb-muted-rgb) / <alpha-value>)",
+        accent: "rgb(var(--gb-accent-rgb) / <alpha-value>)",
+        "accent-ink": "rgb(var(--gb-accent-ink-rgb) / <alpha-value>)",
+        highlight: "rgb(var(--gb-highlight-rgb) / <alpha-value>)",
+        "highlight-ink": "rgb(var(--gb-highlight-ink-rgb) / <alpha-value>)",
+        done: "rgb(var(--gb-done-rgb) / <alpha-value>)",
+        "done-ink": "rgb(var(--gb-done-ink-rgb) / <alpha-value>)",
+        warn: "rgb(var(--gb-warn-rgb) / <alpha-value>)",
+        "warn-ink": "rgb(var(--gb-warn-ink-rgb) / <alpha-value>)",
+        danger: "rgb(var(--gb-danger-rgb) / <alpha-value>)",
+        "danger-ink": "rgb(var(--gb-danger-ink-rgb) / <alpha-value>)"
       },
       fontFamily: {
         sans: [

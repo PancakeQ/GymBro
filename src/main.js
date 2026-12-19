@@ -168,6 +168,42 @@ function bootstrap() {
     if (!document.getElementById("section-records")?.classList.contains("hidden")) recordsMod.renderCharts();
   });
 
+  let lastKnownTodayISO = todayISO;
+  const manualDatePicked = { body: false, log: false };
+  bdEl?.addEventListener("change", () => {
+    manualDatePicked.body = bdEl.value !== getTodayISO();
+  });
+  ldEl?.addEventListener("change", () => {
+    manualDatePicked.log = ldEl.value !== getTodayISO();
+  });
+
+  function syncDatesToRealToday() {
+    const realToday = getTodayISO();
+    if (realToday === lastKnownTodayISO) return;
+    const prevToday = lastKnownTodayISO;
+    lastKnownTodayISO = realToday;
+
+    workoutMod?.syncDateIfNeeded(prevToday, realToday);
+
+    if (bdEl && (!manualDatePicked.body || bdEl.value === prevToday || !bdEl.value)) {
+      bdEl.value = realToday;
+      manualDatePicked.body = false;
+      bodyMod?.renderBodySection();
+    }
+    if (ldEl && (!manualDatePicked.log || ldEl.value === prevToday || !ldEl.value)) {
+      ldEl.value = realToday;
+      manualDatePicked.log = false;
+      nutritionMod?.renderNutritionLogs();
+    }
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) syncDatesToRealToday();
+  });
+  window.addEventListener("focus", syncDatesToRealToday);
+  window.addEventListener("pageshow", syncDatesToRealToday);
+  setInterval(syncDatesToRealToday, 60000);
+
   // Initial Renders
   setBottomNavIcons("today");
   workoutMod.renderTodayPage();

@@ -7,10 +7,12 @@ import {
 import { ROUTINE_PRESET_PACKS } from "../data/routines.js";
 import { STORAGE_KEYS, safeLoadStorage, safeSaveStorage } from "../core/storage.js";
 import {
+  buildRoutineFullTitle,
   calcCompletedItemVolume,
   calcEpley1RM,
   detectSessionPRs,
   escapeHtml,
+  extractRoutineDesc,
   formatClock,
   formatDurationShort,
   getBaseExerciseName,
@@ -45,8 +47,13 @@ export function initWorkoutModule(ctx) {
   // Exercise Modal State
   let modalMode = "add";
   let modalTargetIdx = -1;
+  let modalTargetRef = null;
   let modalSelectedCats = new Set();
   let modalSelectedEquips = new Set();
+
+  // Draft & Date State
+  let draftItemsByDay = {};
+  let manualDateOverride = false;
 
   // Add/Edit Routine Modal State
   let comboModalMode = "preset";
@@ -74,8 +81,41 @@ export function initWorkoutModule(ctx) {
   let showSessionReset = false;
   let resetRevealTimer = null;
 
+  function getUserExerciseAliasMap() {
+    const baseById = new Map();
+    BASE_EXERCISE_LIBRARY.forEach((ex) => baseById.set(ex.id, ex));
+    const aliasMap = new Map();
+
+    (state.routines || []).forEach((r) => {
+      if (!Array.isArray(r?.cards)) return;
+      r.cards.forEach((c) => {
+        if (!c?.libId || !baseById.has(c.libId) || aliasMap.has(c.libId)) return;
+        const n = String(c.name || "").trim();
+        if (n && n !== baseById.get(c.libId).name) {
+          aliasMap.set(c.libId, n);
+        }
+      });
+    });
+
+    const sortedLogs = [...(state.workoutLogs || [])].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+    for (const log of sortedLogs) {
+      for (const it of log.items || []) {
+        if (!it?.libId || !baseById.has(it.libId) || aliasMap.has(it.libId)) continue;
+        const n = getBaseExerciseName(it);
+        if (n && n !== "未命名動作" && n !== baseById.get(it.libId).name) {
+          aliasMap.set(it.libId, n);
+        }
+      }
+    }
+    return aliasMap;
+  }
+
   function getAllExercises() {
-    return [...state.customExercises, ...BASE_EXERCISE_LIBRARY];
+    const aliasMap = getUserExerciseAliasMap();
+    const mappedBase = BASE_EXERCISE_LIBRARY.map((ex) =>
+      aliasMap.has(ex.id) ? { ...ex, name: aliasMap.get(ex.id), defaultName: ex.name } : ex
+    );
+    return [...state.customExercises, ...mappedBase];
   }
 
   function getExerciseById(id) {
@@ -240,14 +280,34 @@ export function initWorkoutModule(ctx) {
     onDataChanged?.();
   }
 
+  function hasDoneSetsInItems(items) {
+    return Array.isArray(items) && items.some((it) => Array.isArray(it?.setRows) && it.setRows.some((r) => r.done));
+  }
+
+  function hasAnyActiveDraftProgress(draft) {
+    if (!draft || typeof draft !== "object") return false;
+    if (hasDoneSetsInItems(draft.items)) return true;
+    if (draft.draftItemsByDay && typeof draft.draftItemsByDay === "object") {
+      for (const list of Object.values(draft.draftItemsByDay)) {
+        if (hasDoneSetsInItems(list)) return true;
+      }
+    }
+    if (draft.session && (draft.session.status === "running" || draft.session.status === "paused")) return true;
+    if (draft.rest && draft.rest.active && draft.rest.endAtMs && draft.rest.endAtMs > Date.now()) return true;
+    return false;
+  }
+
   function saveTodayDraft() {
     try {
       if (!Array.isArray(todayPlanItems)) return;
+      if (todayDay) draftItemsByDay[todayDay] = todayPlanItems;
       const dateEl = document.getElementById("today-date");
       const draft = {
         date: dateEl ? dateEl.value : getTodayISO(),
+        manualDate: manualDateOverride,
         dayKey: todayDay,
         items: todayPlanItems,
+        draftItemsByDay,
         expandedTodayIdx,
         session: {
           status: workoutSession.status,
@@ -430,8 +490,16 @@ export function initWorkoutModule(ctx) {
             holdTriggered = false;
             return;
           }
-          todayDay = btn.dataset.todayDay;
-          todayPlanItems = buildTodayItemsFromRoutine(todayDay);
+          const nextDay = btn.dataset.todayDay;
+          if (!nextDay || nextDay === todayDay) return;
+          draftItemsByDay[todayDay] = todayPlanItems;
+          todayDay = nextDay;
+          if (Array.isArray(draftItemsByDay[todayDay]) && draftItemsByDay[todayDay].length) {
+            todayPlanItems = draftItemsByDay[todayDay];
+          } else {
+            todayPlanItems = buildTodayItemsFromRoutine(todayDay);
+            draftItemsByDay[todayDay] = todayPlanItems;
+          }
           expandedTodayIdx = null;
           justExpandedIdx = null;
           renderTodayPage();
@@ -443,11 +511,9 @@ export function initWorkoutModule(ctx) {
 
     const subEl = document.getElementById("today-plan-subtitle");
     if (subEl && routine) {
-      const escShort = String(routine.short || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      const rawT = String(routine.title || "").trim();
-      let cDesc = rawT.replace(new RegExp("^" + escShort + "(?:\\s*Day)?\\s*[：:·\\-]?\\s*", "i"), "").trim();
+      const cDesc = extractRoutineDesc(routine.short, routine.title);
       subEl.innerHTML =
-        `<span class="text-accent font-bold">${escapeHtml(routine.short || rawT)}</span>` +
+        `<span class="text-accent font-bold">${escapeHtml(routine.short || routine.title || "")}</span>` +
         (cDesc ? `<span class="text-muted font-normal text-xs ml-1.5">${escapeHtml(cDesc)}</span>` : "");
     }
 
@@ -478,11 +544,9 @@ export function initWorkoutModule(ctx) {
             ? "ring-1 ring-accent/35"
             : "";
 
-          const isLocked = allSetsDone && !item.unlockedForEdit;
-
           if (!isExpanded) {
             return `
-              <div data-card-idx="${idx}" data-collapsed="true" data-locked="${isLocked ? "true" : "false"}" data-swipe-open="false" class="today-ex-card longpress-card relative rounded-[24px] overflow-hidden select-none shadow-card">
+              <div data-card-idx="${idx}" data-collapsed="true" data-swipe-open="false" class="today-ex-card longpress-card relative rounded-[24px] overflow-hidden select-none shadow-card">
                 <div class="swipe-delete-bg absolute inset-[1px] rounded-[24px] bg-danger opacity-0 flex items-center justify-start pl-3.5 transition-colors duration-150">
                   <button type="button" data-swipe-del-idx="${idx}" class="swipe-del-btn flex items-center gap-1.5 text-danger-ink font-semibold text-xs px-3 py-1.5 rounded-full bg-black/20">
                     ${iconHtml("trash", "w-4 h-4")}
@@ -492,7 +556,6 @@ export function initWorkoutModule(ctx) {
                 <div class="swipe-card-front relative z-10 gb-card ${cardRing} px-4 py-3.5 transition-transform duration-200 cursor-pointer touch-pan-y">
                   <div class="flex items-center justify-between gap-2">
                     <div class="flex items-center gap-2.5 flex-1 min-w-0">
-                      <span data-drag-handle="${idx}" class="drag-handle px-1 py-1 rounded-lg text-muted hover:text-ink cursor-grab active:cursor-grabbing select-none touch-none shrink-0" title="拖拉排序">${iconHtml("drag", "w-4 h-4")}</span>
                       <span class="w-9 h-9 rounded-2xl flex items-center justify-center shrink-0 ${allSetsDone ? "gb-pill-done" : "gb-pill-accent"}">
                         ${iconHtml("nav-today", "w-4 h-4")}
                       </span>
@@ -503,7 +566,6 @@ export function initWorkoutModule(ctx) {
                     </div>
                     <div class="flex items-center gap-2 shrink-0">
                       <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold tabular-nums ${allSetsDone ? "gb-pill-done" : "bg-elevated text-ink"}">
-                        ${isLocked ? iconHtml("lock", "w-3.5 h-3.5") : ""}
                         <span>${allSetsDone ? "已完成" : `${doneSetsCount}/${rows.length}`}</span>
                       </span>
                       <span class="w-7 h-7 rounded-full bg-elevated text-muted flex items-center justify-center">
@@ -523,9 +585,9 @@ export function initWorkoutModule(ctx) {
             .map((row, sIdx) => {
               const weightOpts = getWeightWheelOptions(row.weight, item.unit, item, state.prefs.weightRanges);
               const isNewSet = justAddedSetKey === `${idx}-${sIdx}`;
-              const rowLocked = isLocked || !!row.done;
+              const rowLocked = !!row.done;
               return `
-                <div data-set-row-idx="${sIdx}" data-row-locked="${rowLocked ? "true" : "false"}" class="set-row-item ${isNewSet ? "set-row-enter" : ""} grid grid-cols-12 items-center gap-1.5 px-2 py-2 rounded-2xl ${row.done ? "gb-pill-done" : "bg-elevated/75"}">
+                <div data-card-idx="${idx}" data-set-row-idx="${sIdx}" data-row-locked="${rowLocked ? "true" : "false"}" class="set-row-item longpress-card ${isNewSet ? "set-row-enter" : ""} grid grid-cols-12 items-center gap-1.5 px-2 py-2 rounded-2xl ${row.done ? "gb-pill-done" : "bg-elevated/75"}">
                   <div class="col-span-2 flex items-center justify-center">
                     <span class="w-7 h-7 rounded-full text-xs font-bold tabular-nums flex items-center justify-center ${row.done ? "bg-done text-done-ink" : "bg-surface text-muted"}">${sIdx + 1}</span>
                   </div>
@@ -536,7 +598,7 @@ export function initWorkoutModule(ctx) {
                     ${renderWheelPicker("reps", idx, sIdx, row.reps, repsWheelOpts, "次", rowLocked)}
                   </div>
                   <div class="col-span-2 flex items-center justify-center">
-                    <button type="button" data-idx="${idx}" data-set-idx="${sIdx}" ${isLocked ? "disabled" : ""} aria-label="${row.done ? `取消完成第 ${sIdx + 1} 組` : `完成第 ${sIdx + 1} 組`}" aria-pressed="${row.done ? "true" : "false"}" class="today-set-done-btn w-10 h-10 rounded-full flex items-center justify-center ${justCheckedSetKey === `${idx}-${sIdx}` ? "check-just-done" : ""} ${isLocked ? "opacity-60 cursor-not-allowed" : ""} ${row.done ? "bg-done text-done-ink" : "bg-surface text-muted hover:text-ink"}">
+                    <button type="button" data-idx="${idx}" data-set-idx="${sIdx}" aria-label="${row.done ? `第 ${sIdx + 1} 組已完成（長按解鎖）` : `完成第 ${sIdx + 1} 組`}" aria-pressed="${row.done ? "true" : "false"}" class="today-set-done-btn w-10 h-10 rounded-full flex items-center justify-center ${justCheckedSetKey === `${idx}-${sIdx}` ? "check-just-done" : ""} ${row.done ? "bg-done text-done-ink" : "bg-surface text-muted hover:text-ink"}">
                       ${iconHtml("check", "w-4 h-4")}
                     </button>
                   </div>
@@ -547,24 +609,10 @@ export function initWorkoutModule(ctx) {
 
           const isJustExpanded = justExpandedIdx === idx;
           return `
-            <div data-card-idx="${idx}" data-collapsed="false" data-locked="${isLocked ? "true" : "false"}" class="today-ex-card ${isJustExpanded ? "card-expand-anim card-animating-guard" : ""} gb-card ${cardRing} p-4 space-y-3 select-none">
-              ${
-                isLocked
-                  ? `
-                <div class="flex items-center justify-between gap-2 px-3.5 py-2 rounded-2xl gb-pill-done text-xs font-semibold">
-                  <div class="flex items-center gap-2 min-w-0">
-                    ${iconHtml("lock", "w-4 h-4")}
-                    <span class="truncate">已鎖定</span>
-                  </div>
-                  <button data-unlock-idx="${idx}" type="button" class="today-unlock-btn min-h-[32px] px-3 rounded-full bg-surface text-done text-xs font-bold whitespace-nowrap shrink-0">解鎖</button>
-                </div>
-              `
-                  : ""
-              }
+            <div data-card-idx="${idx}" data-collapsed="false" class="today-ex-card ${isJustExpanded ? "card-expand-anim card-animating-guard" : ""} gb-card ${cardRing} p-4 space-y-3 select-none">
               <div class="today-card-header space-y-2 cursor-pointer">
                 <div class="flex items-center justify-between gap-2">
                   <div class="flex items-center gap-2 flex-1 min-w-0">
-                    <span data-drag-handle="${idx}" class="drag-handle px-1 py-1 rounded-lg text-muted hover:text-ink cursor-grab active:cursor-grabbing select-none touch-none shrink-0" title="排序">${iconHtml("drag", "w-4 h-4")}</span>
                     ${
                       isEditing
                         ? `<input type="text" value="${escapeHtml(item.name)}" data-field="name" data-idx="${idx}" class="today-input bg-elevated rounded-xl px-3 py-1.5 text-[15px] font-bold text-ink flex-1 min-w-0 border-0" placeholder="動作名稱" />`
@@ -573,16 +621,11 @@ export function initWorkoutModule(ctx) {
                   </div>
                   <div class="flex items-center gap-1.5 shrink-0">
                     ${
-                      allSetsDone && item.unlockedForEdit
-                        ? `<button type="button" data-relock-idx="${idx}" class="today-relock-btn ripple-host min-h-[34px] px-3 py-1 rounded-full gb-pill-done text-xs font-semibold flex items-center gap-1">${iconHtml("lock", "w-3.5 h-3.5")}<span>鎖定</span></button>`
-                        : ""
-                    }
-                    ${
                       isEditing
                         ? `<button type="button" data-done-edit="${idx}" class="today-done-edit-btn ripple-host min-h-[34px] px-3 py-1 rounded-full bg-done text-done-ink text-xs font-bold flex items-center gap-1">${iconHtml("check", "w-3.5 h-3.5")}<span>完成</span></button>`
                         : ""
                     }
-                    <button data-more-idx="${idx}" type="button" ${isLocked ? "disabled" : ""} aria-label="更多動作選項" title="更多選項" class="today-more-btn w-9 h-9 rounded-full bg-elevated text-muted hover:text-ink flex items-center justify-center ${isLocked ? "opacity-40 cursor-not-allowed" : ""}">
+                    <button data-more-idx="${idx}" type="button" aria-label="更多動作選項" title="更多選項" class="today-more-btn w-9 h-9 rounded-full bg-elevated text-muted hover:text-ink flex items-center justify-center">
                       ${iconHtml("more", "w-4 h-4")}
                     </button>
                   </div>
@@ -591,7 +634,7 @@ export function initWorkoutModule(ctx) {
                 ${
                   isEditing
                     ? `
-                  <div class="flex flex-wrap items-center gap-2 pl-6">
+                  <div class="flex flex-wrap items-center gap-2">
                     <select data-idx="${idx}" aria-label="選擇器材" class="today-equip-select bg-elevated rounded-xl px-2.5 py-1 text-xs text-ink border-0">
                       ${EQUIPMENT_OPTIONS.map((opt) => `<option value="${escapeHtml(opt)}" ${opt === eqState.base ? "selected" : ""}>${escapeHtml(opt)}</option>`).join("")}
                     </select>
@@ -599,20 +642,20 @@ export function initWorkoutModule(ctx) {
                   </div>
                 `
                     : `
-                  <div class="flex items-center flex-wrap gap-y-1.5 gap-x-2 pl-6">
+                  <div class="flex items-center flex-wrap gap-y-1.5 gap-x-2">
                     <span class="px-2.5 py-0.5 rounded-full bg-elevated text-muted text-xs font-medium">${escapeHtml(item.cat)}</span>
                     <span class="px-2.5 py-0.5 rounded-full bg-elevated text-ink text-xs">${escapeHtml(eqLabel)}</span>
-                    <button type="button" data-unit-idx="${idx}" ${isLocked ? "disabled" : ""} class="today-unit-toggle-btn inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full gb-pill-accent text-xs font-bold ${isLocked ? "opacity-45 cursor-not-allowed" : ""}">
+                    <button type="button" data-unit-idx="${idx}" class="today-unit-toggle-btn inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full gb-pill-accent text-xs font-bold">
                       <span>${escapeHtml(item.unit || "kg")}</span>
                     </button>
-                    <button type="button" data-tier-idx="${idx}" ${isLocked ? "disabled" : ""} class="today-tier-toggle-btn inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold ${(WEIGHT_TIER_META[getWeightTierForItem(item)] || WEIGHT_TIER_META.large).cls} ${isLocked ? "opacity-45 cursor-not-allowed" : ""}">
+                    <button type="button" data-tier-idx="${idx}" class="today-tier-toggle-btn inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold ${(WEIGHT_TIER_META[getWeightTierForItem(item)] || WEIGHT_TIER_META.large).cls}">
                       <span>${escapeHtml((WEIGHT_TIER_META[getWeightTierForItem(item)] || WEIGHT_TIER_META.large).short)} ±${getWeightStepForItem(item, item.unit)}</span>
                     </button>
                   </div>
                 `
                 }
 
-                <div class="pl-6 space-y-0.5 tabular-nums">
+                <div class="space-y-0.5 tabular-nums">
                   <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted">
                     <span>參考 ${escapeHtml(refData.summary)}</span>
                     ${
@@ -626,7 +669,7 @@ export function initWorkoutModule(ctx) {
               </div>
 
               <div>
-                <input type="text" value="${escapeHtml(item.note)}" data-field="note" data-idx="${idx}" ${isLocked ? "disabled" : ""} placeholder="體感備註" aria-label="體感備註" class="today-input w-full bg-elevated rounded-2xl px-3.5 py-2.5 text-[15px] text-ink border-0 ${isLocked ? "opacity-55 cursor-not-allowed" : ""}" />
+                <input type="text" value="${escapeHtml(item.note)}" data-field="note" data-idx="${idx}" placeholder="體感備註" aria-label="體感備註" class="today-input w-full bg-elevated rounded-2xl px-3.5 py-2.5 text-[15px] text-ink border-0" />
               </div>
 
               <div class="space-y-1.5">
@@ -641,10 +684,10 @@ export function initWorkoutModule(ctx) {
 
               <div class="pt-2 border-t border-border-subtle flex flex-wrap items-center justify-between gap-2 text-sm">
                 <div class="flex items-center gap-2">
-                  <button type="button" data-idx="${idx}" ${isLocked ? "disabled" : ""} aria-label="減少一組" class="today-set-remove w-9 h-9 rounded-full bg-elevated text-ink flex items-center justify-center ${rows.length <= 1 || isLocked ? "opacity-40 pointer-events-none" : ""}">
+                  <button type="button" data-idx="${idx}" aria-label="減少一組" class="today-set-remove w-9 h-9 rounded-full bg-elevated text-ink flex items-center justify-center ${rows.length <= 1 ? "opacity-40 pointer-events-none" : ""}">
                     ${iconHtml("minus", "w-4 h-4")}
                   </button>
-                  <button type="button" data-idx="${idx}" ${isLocked ? "disabled" : ""} aria-label="新增一組" class="today-set-add ripple-host px-3.5 h-9 rounded-full gb-pill-accent text-sm font-bold flex items-center gap-1.5 ${isLocked ? "opacity-40 pointer-events-none" : ""}">
+                  <button type="button" data-idx="${idx}" aria-label="新增一組" class="today-set-add ripple-host px-3.5 h-9 rounded-full gb-pill-accent text-sm font-bold flex items-center gap-1.5">
                     ${iconHtml("plus", "w-3.5 h-3.5")}
                     <span>加一組</span>
                   </button>
@@ -699,7 +742,7 @@ export function initWorkoutModule(ctx) {
         e.stopPropagation();
         const idx = parseInt(btn.dataset.unitIdx, 10);
         const item = todayPlanItems[idx];
-        if (!item || (item.done && !item.unlockedForEdit)) return;
+        if (!item) return;
         const rows = ensureSetRows(item);
         const oldUnit = item.unit || "kg";
         const nextUnit = oldUnit === "lbs" ? "kg" : "lbs";
@@ -723,7 +766,7 @@ export function initWorkoutModule(ctx) {
         e.stopPropagation();
         const idx = parseInt(btn.dataset.tierIdx, 10);
         const item = todayPlanItems[idx];
-        if (!item || (item.done && !item.unlockedForEdit)) return;
+        if (!item) return;
         const order = ["small", "medium", "large"];
         const cur = getWeightTierForItem(item);
         const next = order[(order.indexOf(cur) + 1) % order.length];
@@ -732,31 +775,6 @@ export function initWorkoutModule(ctx) {
         renderTodayPage();
         const meta = WEIGHT_TIER_META[next];
         showToast(`已切換為「${meta.label}」(±${getWeightStepForItem(item, item.unit)} ${item.unit})`);
-      });
-    });
-
-    document.querySelectorAll(".today-unlock-btn").forEach((btn) => {
-      btn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        const idx = parseInt(btn.dataset.unlockIdx, 10);
-        if (todayPlanItems[idx]) {
-          todayPlanItems[idx].unlockedForEdit = true;
-          renderTodayPage();
-          showToast(`已解鎖「${todayPlanItems[idx].name}」`);
-        }
-      });
-    });
-
-    document.querySelectorAll(".today-relock-btn").forEach((btn) => {
-      btn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        const idx = parseInt(btn.dataset.relockIdx, 10);
-        if (todayPlanItems[idx]) {
-          todayPlanItems[idx].unlockedForEdit = false;
-          todayPlanItems[idx].editing = false;
-          renderTodayPage();
-          showToast(`已重新鎖定「${todayPlanItems[idx].name}」`);
-        }
       });
     });
 
@@ -787,39 +805,54 @@ export function initWorkoutModule(ctx) {
         const idx = parseInt(btn.dataset.idx, 10);
         const sIdx = parseInt(btn.dataset.setIdx, 10);
         const item = todayPlanItems[idx];
+        if (!item) return;
         const rows = ensureSetRows(item);
-        const wasAllDone = rows.length > 0 && rows.every((r) => r.done);
-        if (wasAllDone && !item.unlockedForEdit) {
-          showToast("此動作已完成並鎖定，長按或點「解鎖」即可修改");
-          return;
-        }
-        if (rows[sIdx].done) {
-          rows[sIdx].done = false;
-          renderTodayPage();
-          showToast(`已取消完成第 ${sIdx + 1} 組`, {
-            undoLabel: "復原",
-            durationMs: 4000,
-            onUndo: () => {
-              if (todayPlanItems[idx]?.setRows?.[sIdx]) {
-                todayPlanItems[idx].setRows[sIdx].done = true;
-                renderTodayPage();
-              }
-            }
-          });
-          return;
-        }
+        if (!rows[sIdx] || rows[sIdx].done) return;
         rows[sIdx].done = true;
         triggerHaptic(12);
-        const nowAllDone = rows.length > 0 && rows.every((r) => r.done);
         justCheckedSetKey = `${idx}-${sIdx}`;
         if (workoutSession.status === "idle") startWorkoutSession(true);
         startRestTimer(parseInt(state.prefs.restSec, 10) || 90);
-        if (nowAllDone) {
-          item.unlockedForEdit = false;
-          showToast(`已完成「${item.name}」並鎖定`);
-        }
         renderTodayPage();
       });
+    });
+
+    const rowHoldMs = parseInt(state.prefs.holdMs, 10) || 400;
+    document.querySelectorAll('.set-row-item[data-row-locked="true"]').forEach((rowEl) => {
+      let holdTimer = null;
+      let sx = 0;
+      let sy = 0;
+      const clearRowHold = () => {
+        if (holdTimer) {
+          clearTimeout(holdTimer);
+          holdTimer = null;
+        }
+      };
+      rowEl.addEventListener("contextmenu", (e) => e.preventDefault());
+      rowEl.addEventListener("pointerdown", (e) => {
+        if (e.pointerType === "mouse" && e.button !== 0) return;
+        e.stopPropagation();
+        sx = e.clientX;
+        sy = e.clientY;
+        clearRowHold();
+        const idx = parseInt(rowEl.dataset.cardIdx, 10);
+        const sIdx = parseInt(rowEl.dataset.setRowIdx, 10);
+        holdTimer = setTimeout(() => {
+          holdTimer = null;
+          const rows = todayPlanItems[idx] ? ensureSetRows(todayPlanItems[idx]) : null;
+          if (rows && rows[sIdx] && rows[sIdx].done) {
+            rows[sIdx].done = false;
+            triggerHaptic(15);
+            renderTodayPage();
+          }
+        }, rowHoldMs);
+      });
+      rowEl.addEventListener("pointermove", (e) => {
+        if (holdTimer && (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10)) clearRowHold();
+      });
+      rowEl.addEventListener("pointerup", clearRowHold);
+      rowEl.addEventListener("pointercancel", clearRowHold);
+      rowEl.addEventListener("pointerleave", clearRowHold);
     });
 
     document.querySelectorAll(".today-set-add").forEach((btn) => {
@@ -947,6 +980,8 @@ export function initWorkoutModule(ctx) {
       let isSwiping = false;
       let didMove = false;
       let longPressTriggered = false;
+      let activePointerId = null;
+      let lastPointerY = 0;
       let startX = 0;
       let startY = 0;
       let lastY = 0;
@@ -964,49 +999,51 @@ export function initWorkoutModule(ctx) {
         if (!e.target.closest("input, textarea")) e.preventDefault();
       });
 
+      card.addEventListener(
+        "touchmove",
+        (e) => {
+          if (isDragging) e.preventDefault();
+        },
+        { passive: false }
+      );
+
       card.addEventListener("pointerdown", (e) => {
         if (e.pointerType === "mouse" && e.button !== 0) return;
-        const isCardLockedNow = card.dataset.locked === "true";
-        if (!isCardLockedNow && (e.target.closest("button") || e.target.closest("input") || e.target.closest("select") || e.target.closest(".wheel-clip"))) return;
+        if (e.target.closest("button, input, select, .wheel-clip, .set-row-item")) return;
         const idx = parseInt(card.dataset.cardIdx, 10);
 
         isPointerDown = true;
+        activePointerId = e.pointerId;
         startX = e.clientX;
         startY = e.clientY;
         lastY = e.clientY;
+        lastPointerY = e.clientY;
         didMove = false;
         longPressTriggered = false;
         isSwiping = false;
         baseSwipeX = card.dataset.swipeOpen === "true" ? SWIPE_REVEAL_PX : 0;
         currentSwipeX = baseSwipeX;
 
-        if (e.target.closest(".drag-handle") !== null) {
-          closeOtherSwipes(null);
-          isDragging = true;
-          card.classList.add("ring-2", "ring-accent", "shadow-float", "opacity-90", "scale-[1.01]", "z-20", "relative");
-          try { card.setPointerCapture(e.pointerId); } catch (_) {}
-          return;
-        }
-
         if (baseSwipeX === 0) {
           clearHold();
           holdTimer = setTimeout(() => {
             if (!isDragging && !isSwiping && !didMove) {
               longPressTriggered = true;
-              const item = todayPlanItems[idx];
-              const isCardLocked = card.dataset.locked === "true";
               const wasCollapsed = card.dataset.collapsed === "true";
-              if (expandedTodayIdx !== idx) justExpandedIdx = idx;
-              expandedTodayIdx = idx;
               if (wasCollapsed) {
-                todayPlanItems.forEach((it) => { it.editing = false; });
-                if (isCardLocked && item) item.unlockedForEdit = true;
-                renderTodayPage();
-              } else if (isCardLocked && item) {
-                item.unlockedForEdit = true;
-                item.editing = false;
-                renderTodayPage();
+                isDragging = true;
+                startY = lastPointerY;
+                lastY = lastPointerY;
+                closeOtherSwipes(null);
+                triggerHaptic(18);
+                card.classList.add("ring-2", "ring-accent", "shadow-float", "opacity-95", "scale-[1.02]", "z-20", "relative");
+                card.style.touchAction = "none";
+                if (activePointerId !== null) {
+                  try { card.setPointerCapture(activePointerId); } catch (_) {}
+                }
               } else {
+                if (expandedTodayIdx !== idx) justExpandedIdx = idx;
+                expandedTodayIdx = idx;
                 todayPlanItems.forEach((it, i) => { it.editing = i === idx; });
                 renderTodayPage();
               }
@@ -1022,6 +1059,7 @@ export function initWorkoutModule(ctx) {
           clearHold();
           return;
         }
+        if (!isDragging && !isSwiping) lastPointerY = e.clientY;
         const isCollapsed = card.dataset.collapsed === "true";
         const dx = e.clientX - startX;
         const dyFromStart = e.clientY - startY;
@@ -1029,7 +1067,7 @@ export function initWorkoutModule(ctx) {
         if (!isDragging && !isSwiping && (Math.abs(dx) > 8 || Math.abs(dyFromStart) > 8)) {
           didMove = true;
           clearHold();
-          if (isCollapsed && card.dataset.locked !== "true" && front && Math.abs(dx) > Math.abs(dyFromStart) * 1.15 && (dx > 0 || baseSwipeX > 0)) {
+          if (isCollapsed && front && Math.abs(dx) > Math.abs(dyFromStart) * 1.15 && (dx > 0 || baseSwipeX > 0)) {
             closeOtherSwipes(card);
             isSwiping = true;
             front.style.transition = "none";
@@ -1121,15 +1159,18 @@ export function initWorkoutModule(ctx) {
 
         if (isDragging) {
           isDragging = false;
+          activePointerId = null;
+          card.style.touchAction = "";
           card.style.transform = "";
           card.style.transition = "";
+          card.classList.remove("ring-2", "ring-accent", "shadow-float", "opacity-95", "scale-[1.02]", "z-20", "relative");
           syncCurrentRoutineFromToday();
           renderTodayPage();
           return;
         }
 
         if (!didMove && !longPressTriggered) {
-          if (e.target.closest("button") || e.target.closest("input") || e.target.closest("select") || e.target.closest(".wheel-clip") || e.target.closest(".drag-handle")) return;
+          if (e.target.closest("button, input, select, .wheel-clip, .set-row-item")) return;
           const idx = parseInt(card.dataset.cardIdx, 10);
           if (card.dataset.collapsed === "true") {
             if (card.dataset.swipeOpen === "true" && front) {
@@ -1144,7 +1185,6 @@ export function initWorkoutModule(ctx) {
             justExpandedIdx = idx;
             renderTodayPage();
           } else if (e.target.closest(".today-card-header") && !todayPlanItems[idx]?.editing) {
-            if (todayPlanItems[idx]?.done) todayPlanItems[idx].unlockedForEdit = false;
             expandedTodayIdx = null;
             renderTodayPage();
           }
@@ -1161,8 +1201,11 @@ export function initWorkoutModule(ctx) {
         }
         if (isDragging) {
           isDragging = false;
+          activePointerId = null;
+          card.style.touchAction = "";
           card.style.transform = "";
           card.style.transition = "";
+          card.classList.remove("ring-2", "ring-accent", "shadow-float", "opacity-95", "scale-[1.02]", "z-20", "relative");
           renderTodayPage();
         }
       });
@@ -1488,31 +1531,75 @@ export function initWorkoutModule(ctx) {
     }
 
     const prs = detectSessionPRs(completedItems, state.workoutLogs);
+    const routineName = routine ? routine.short : todayDay;
+    const routineNote = routine ? extractRoutineDesc(routine.short, routine.title) : "";
+    const fullTitle = routine ? buildRoutineFullTitle(routine.short, routine.title) : todayDay;
 
     state.workoutLogs.unshift({
       id: "log_" + Date.now(),
       date: dateVal,
       dayKey: todayDay,
-      title: routine ? routine.title : todayDay,
+      routineName,
+      routineNote,
+      title: fullTitle,
       durationSec: elapsedSec,
       durationText,
       items: completedItems
     });
     safeSaveStorage(STORAGE_KEYS.workoutLogs, state.workoutLogs);
 
+    if (routine && Array.isArray(routine.cards)) {
+      todayPlanItems.forEach((it, cIdx) => {
+        const rows = ensureSetRows(it);
+        const doneRows = rows.filter((r) => r.done);
+        if (!doneRows.length || !routine.cards[cIdx]) return;
+        routine.cards[cIdx] = {
+          ...routine.cards[cIdx],
+          libId: it.libId || routine.cards[cIdx].libId || "custom",
+          name: it.name,
+          cat: it.cat || "其他",
+          equip: it.equip || "槓鈴",
+          customEquip: it.customEquip || "",
+          weight: rows[0]?.weight ?? it.weight ?? 20,
+          unit: it.unit || "kg",
+          weightTier: it.weightTier || "",
+          reps: rows.map((r) => r.reps).join(","),
+          sets: rows.length,
+          cue: it.cue || "保持動作控制與呼吸節奏"
+        };
+      });
+      safeSaveStorage(STORAGE_KEYS.routines, state.routines);
+    } else if (routine) {
+      syncCurrentRoutineFromToday();
+    }
+
+    const savedDayKey = todayDay;
+    delete draftItemsByDay[savedDayKey];
+    const hasRemainingDrafts = Object.values(draftItemsByDay).some((list) => hasDoneSetsInItems(list));
+
     resetWorkoutSession();
     stopRestTimer(true);
-    clearTodayDraft();
+    manualDateOverride = false;
+    const todayDateEl = document.getElementById("today-date");
+    if (todayDateEl) todayDateEl.value = getTodayISO();
 
     todayDay = detectNextDay();
-    todayPlanItems = buildTodayItemsFromRoutine(todayDay);
+    if (hasRemainingDrafts && Array.isArray(draftItemsByDay[todayDay]) && draftItemsByDay[todayDay].length) {
+      todayPlanItems = draftItemsByDay[todayDay];
+    } else {
+      if (!hasRemainingDrafts) {
+        draftItemsByDay = {};
+        clearTodayDraft();
+      }
+      todayPlanItems = buildTodayItemsFromRoutine(todayDay);
+    }
     expandedTodayIdx = null;
     renderTodayPage();
     onWorkoutSaved?.();
     onDataChanged?.();
 
     showWorkoutSummaryModal({
-      title: routine ? routine.title : "今日訓練",
+      title: fullTitle || "今日訓練",
       durationText,
       totalSets: totalDoneSets,
       totalVolumeKg,
@@ -1726,7 +1813,12 @@ export function initWorkoutModule(ctx) {
       const eqBase = parseEquipmentState(ex.equip, ex.customEquip).base;
       const matchEquip = modalSelectedEquips.size === 0 || modalSelectedEquips.has(eqBase);
       const eqLabel = formatEquipmentLabel(ex.equip || "", ex.customEquip).toLowerCase();
-      const matchText = !q || ex.name.toLowerCase().includes(q) || ex.cat.toLowerCase().includes(q) || eqLabel.includes(q);
+      const matchText =
+        !q ||
+        ex.name.toLowerCase().includes(q) ||
+        (ex.defaultName && ex.defaultName.toLowerCase().includes(q)) ||
+        ex.cat.toLowerCase().includes(q) ||
+        eqLabel.includes(q);
       return matchCat && matchEquip && matchText;
     });
 
@@ -1758,11 +1850,12 @@ export function initWorkoutModule(ctx) {
     grid.querySelectorAll(".pick-ex-card").forEach((card) => {
       card.addEventListener("click", () => {
         const lib = getExerciseById(card.dataset.pickId);
+        if (!lib) return;
         const newItem = {
           libId: lib.id,
           name: lib.name,
           cat: lib.cat,
-          equip: lib.equip || "槓鈴 (Barbell)",
+          equip: lib.equip || "槓鈴",
           customEquip: lib.customEquip || "",
           weight: lib.weight ?? 20,
           unit: state.prefs.defaultUnit || lib.unit || "kg",
@@ -1773,23 +1866,48 @@ export function initWorkoutModule(ctx) {
           note: "",
           done: false
         };
-        if (modalMode === "swap" && modalTargetIdx >= 0) {
-          todayPlanItems[modalTargetIdx] = newItem;
-          showToast(`已替換為 ${lib.name}`);
-        } else {
-          todayPlanItems.push(newItem);
-          showToast(`已新增 ${lib.name}`);
-        }
-        document.getElementById("exercise-modal")?.classList.add("hidden");
-        syncCurrentRoutineFromToday();
-        renderTodayPage();
+        applyPickedExercise(newItem);
       });
     });
+  }
+
+  function closeExerciseModal() {
+    document.getElementById("exercise-modal")?.classList.add("hidden");
+    document.getElementById("modal-new-form")?.classList.add("hidden");
+    modalMode = "add";
+    modalTargetIdx = -1;
+    modalTargetRef = null;
+  }
+
+  function applyPickedExercise(newItem) {
+    let realIdx = -1;
+    if (modalMode === "swap") {
+      if (modalTargetRef) realIdx = todayPlanItems.indexOf(modalTargetRef);
+      if (realIdx < 0 && modalTargetIdx >= 0 && modalTargetIdx < todayPlanItems.length) {
+        realIdx = modalTargetIdx;
+      }
+    }
+
+    if (modalMode === "swap" && realIdx >= 0) {
+      const oldName = todayPlanItems[realIdx]?.name || "";
+      todayPlanItems.splice(realIdx, 1, newItem);
+      expandedTodayIdx = realIdx;
+      showToast(oldName ? `已將「${oldName}」替換為「${newItem.name}」` : `已替換為「${newItem.name}」`);
+    } else {
+      todayPlanItems.push(newItem);
+      showToast(`已新增「${newItem.name}」`);
+    }
+
+    draftItemsByDay[todayDay] = todayPlanItems;
+    closeExerciseModal();
+    syncCurrentRoutineFromToday();
+    renderTodayPage();
   }
 
   function openExerciseModal(mode, targetIdx) {
     modalMode = mode;
     modalTargetIdx = targetIdx;
+    modalTargetRef = mode === "swap" && targetIdx >= 0 ? todayPlanItems[targetIdx] || null : null;
     modalSelectedCats.clear();
     modalSelectedEquips.clear();
     const searchEl = document.getElementById("modal-search");
@@ -1797,6 +1915,13 @@ export function initWorkoutModule(ctx) {
     document.getElementById("modal-new-form")?.classList.add("hidden");
     const titleEl = document.getElementById("modal-title");
     if (titleEl) titleEl.textContent = mode === "swap" ? "替換為其他動作" : "新增動作到課表";
+    const newFormTitleEl = document.getElementById("modal-new-form-title");
+    if (newFormTitleEl) {
+      newFormTitleEl.textContent =
+        mode === "swap" && modalTargetRef ? `建立自訂動作並替換「${modalTargetRef.name}」` : "建立自訂動作";
+    }
+    const saveCustomBtn = document.getElementById("custom-ex-save-btn");
+    if (saveCustomBtn) saveCustomBtn.textContent = mode === "swap" ? "建立並替換" : "儲存並新增";
     populateCustomEquipDropdown();
     const unitSel = document.getElementById("custom-ex-unit");
     if (unitSel) unitSel.value = state.prefs.defaultUnit || "kg";
@@ -1806,9 +1931,9 @@ export function initWorkoutModule(ctx) {
   }
 
   document.getElementById("today-add-ex-btn")?.addEventListener("click", () => openExerciseModal("add", -1));
-  document.getElementById("modal-close-btn")?.addEventListener("click", () => document.getElementById("exercise-modal")?.classList.add("hidden"));
+  document.getElementById("modal-close-btn")?.addEventListener("click", closeExerciseModal);
   document.getElementById("exercise-modal")?.addEventListener("click", (e) => {
-    if (e.target === e.currentTarget) e.currentTarget.classList.add("hidden");
+    if (e.target === e.currentTarget) closeExerciseModal();
   });
   document.getElementById("modal-search")?.addEventListener("input", renderModalCards);
   document.getElementById("custom-ex-equip")?.addEventListener("change", () => syncCustomMachineCodeVisibility(true));
@@ -1842,13 +1967,22 @@ export function initWorkoutModule(ctx) {
     if (codeInp) codeInp.value = "";
     document.getElementById("modal-new-form")?.classList.add("hidden");
 
-    const newItem = { ...newEx, libId: newEx.id, note: "", done: false };
-    if (modalMode === "swap" && modalTargetIdx >= 0) todayPlanItems[modalTargetIdx] = newItem;
-    else todayPlanItems.push(newItem);
-    document.getElementById("exercise-modal")?.classList.add("hidden");
-    syncCurrentRoutineFromToday();
-    renderTodayPage();
-    showToast(`已建立並套用「${newEx.name}」`);
+    const newItem = {
+      libId: newEx.id,
+      name: newEx.name,
+      cat: newEx.cat,
+      equip: newEx.equip || "槓鈴",
+      customEquip: newEx.customEquip || "",
+      weight: newEx.weight,
+      unit: newEx.unit,
+      weightTier: newEx.weightTier,
+      reps: newEx.reps,
+      sets: newEx.sets,
+      cue: newEx.cue,
+      note: "",
+      done: false
+    };
+    applyPickedExercise(newItem);
   });
 
   document.querySelectorAll(".cat-btn").forEach((btn) => {
@@ -2051,8 +2185,8 @@ export function initWorkoutModule(ctx) {
     const routine = state.routines.find((c) => c.key === key);
     if (!routine) return;
     editingComboKey = key;
-    document.getElementById("edit-combo-short").value = routine.short;
-    document.getElementById("edit-combo-title").value = routine.title;
+    document.getElementById("edit-combo-short").value = routine.short || "";
+    document.getElementById("edit-combo-title").value = extractRoutineDesc(routine.short, routine.title);
     document.getElementById("combo-edit-delete-btn")?.classList.toggle("hidden", state.routines.length <= 1);
     refreshComboEditPresetUI();
     document.getElementById("combo-edit-modal")?.classList.remove("hidden");
@@ -2075,7 +2209,8 @@ export function initWorkoutModule(ctx) {
     const routine = state.routines.find((c) => c.key === editingComboKey);
     if (!routine) return;
     const shortName = document.getElementById("edit-combo-short").value.trim() || routine.short;
-    const titleName = document.getElementById("edit-combo-title").value.trim() || routine.title || shortName;
+    const descInput = document.getElementById("edit-combo-title").value.trim();
+    const titleName = buildRoutineFullTitle(shortName, descInput);
     const snapshot = {
       key: routine.key,
       short: shortName,
@@ -2113,11 +2248,11 @@ export function initWorkoutModule(ctx) {
     if (!editingComboKey) return;
     const routine = state.routines.find((c) => c.key === editingComboKey);
     const newShort = document.getElementById("edit-combo-short").value.trim();
-    const newTitle = document.getElementById("edit-combo-title").value.trim();
+    const newDesc = document.getElementById("edit-combo-title").value.trim();
     if (!newShort) { showToast("課表按鈕名稱不可為空"); return; }
     if (routine) {
       routine.short = newShort;
-      routine.title = newTitle || newShort;
+      routine.title = buildRoutineFullTitle(newShort, newDesc);
       safeSaveStorage(STORAGE_KEYS.routines, state.routines);
     }
     editingComboKey = null;
@@ -2131,11 +2266,15 @@ export function initWorkoutModule(ctx) {
     const idx = state.routines.findIndex((c) => c.key === editingComboKey);
     if (idx >= 0) {
       const removedName = state.routines[idx].short;
+      delete draftItemsByDay[editingComboKey];
       state.routines.splice(idx, 1);
       safeSaveStorage(STORAGE_KEYS.routines, state.routines);
       if (todayDay === editingComboKey) {
         todayDay = state.routines[0].key;
-        todayPlanItems = buildTodayItemsFromRoutine(todayDay);
+        todayPlanItems =
+          Array.isArray(draftItemsByDay[todayDay]) && draftItemsByDay[todayDay].length
+            ? draftItemsByDay[todayDay]
+            : buildTodayItemsFromRoutine(todayDay);
         expandedTodayIdx = null;
       }
       editingComboKey = null;
@@ -2147,15 +2286,51 @@ export function initWorkoutModule(ctx) {
   });
 
   // --- Draft Restore & Lifecycle ---
+  document.getElementById("today-date")?.addEventListener("change", (e) => {
+    manualDateOverride = e.target.value !== getTodayISO();
+    renderTodayPage();
+  });
+
+  function syncDateIfNeeded(prevTodayISO, nextTodayISO) {
+    const dateEl = document.getElementById("today-date");
+    if (!dateEl) return;
+    if (!manualDateOverride || dateEl.value === prevTodayISO || !dateEl.value) {
+      dateEl.value = nextTodayISO;
+      manualDateOverride = false;
+      renderTodayPage();
+    }
+  }
+
   function loadAndRestoreTodayDraft() {
     const draft = safeLoadStorage(STORAGE_KEYS.todayDraft, null);
     if (!draft || !Array.isArray(draft.items) || !draft.items.length) return false;
-    todayDay = draft.dayKey && state.routines.some((c) => c.key === draft.dayKey) ? draft.dayKey : detectNextDay();
-    if (draft.date) {
-      const dateEl = document.getElementById("today-date");
-      if (dateEl) dateEl.value = draft.date;
+
+    const realToday = getTodayISO();
+    const hasActive = hasAnyActiveDraftProgress(draft);
+    if (draft.date && draft.date !== realToday && !hasActive) {
+      clearTodayDraft();
+      return false;
     }
+
+    todayDay = draft.dayKey && state.routines.some((c) => c.key === draft.dayKey) ? draft.dayKey : detectNextDay();
+    const dateEl = document.getElementById("today-date");
+    if (dateEl) {
+      if (draft.date && (draft.date === realToday || (draft.manualDate === true && hasActive))) {
+        dateEl.value = draft.date;
+        manualDateOverride = draft.date !== realToday;
+      } else {
+        dateEl.value = realToday;
+        manualDateOverride = false;
+      }
+    }
+
     todayPlanItems = draft.items;
+    draftItemsByDay =
+      draft.draftItemsByDay && typeof draft.draftItemsByDay === "object"
+        ? draft.draftItemsByDay
+        : { [todayDay]: todayPlanItems };
+    draftItemsByDay[todayDay] = todayPlanItems;
+
     expandedTodayIdx =
       typeof draft.expandedTodayIdx === "number" && draft.expandedTodayIdx < todayPlanItems.length
         ? draft.expandedTodayIdx
@@ -2180,7 +2355,7 @@ export function initWorkoutModule(ctx) {
       restTimer.intervalId = setInterval(renderRestTimerUI, 250);
       hadActiveProgress = true;
     }
-    const anyDone = todayPlanItems.some((it) => Array.isArray(it.setRows) && it.setRows.some((r) => r.done));
+    const anyDone = hasDoneSetsInItems(todayPlanItems) || Object.values(draftItemsByDay).some((l) => hasDoneSetsInItems(l));
     if (anyDone || hadActiveProgress) {
       setTimeout(() => showToast("已自動恢復未完成的訓練進度"), 350);
     }
@@ -2197,6 +2372,11 @@ export function initWorkoutModule(ctx) {
   window.addEventListener("pagehide", saveTodayDraft);
 
   function reloadFromState() {
+    draftItemsByDay = {};
+    clearTodayDraft();
+    manualDateOverride = false;
+    const dateEl = document.getElementById("today-date");
+    if (dateEl) dateEl.value = getTodayISO();
     todayDay = detectNextDay();
     todayPlanItems = buildTodayItemsFromRoutine(todayDay);
     expandedTodayIdx = null;
@@ -2217,6 +2397,7 @@ export function initWorkoutModule(ctx) {
     renderWorkoutSessionUI,
     renderRestTimerUI,
     isRestActive: () => restTimer.active,
+    syncDateIfNeeded,
     reloadFromState
   };
 }

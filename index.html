@@ -10,6 +10,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="GymBro" />
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
   <title>GymBro</title>
 </head>
@@ -20,6 +21,7 @@
   <header class="gb-header shrink-0 pt-safe z-30 backdrop-blur-md">
     <div class="max-w-5xl mx-auto px-4 sm:px-5 py-2.5 flex items-center justify-between gap-3">
       <div class="flex items-center gap-2.5 min-w-0">
+        <img src="./icons/icon-192.png" alt="" aria-hidden="true" class="w-8 h-8 rounded-xl shadow-card shrink-0" />
         <h1 class="text-2xl font-extrabold tracking-tight text-ink">GymBro</h1>
         <button id="header-workout-pill" type="button" class="hidden items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold tabular-nums gb-pill-done border shrink-0">
           <span id="header-workout-dot" class="w-1.5 h-1.5 rounded-full bg-done animate-pulse"></span>
@@ -913,8 +915,8 @@
         </div>
       </div>
 
-      <div id="modal-new-form" class="hidden p-4 bg-elevated border-b border-border-subtle space-y-3 text-xs">
-        <div class="text-xs font-semibold text-done">建立自訂動作</div>
+      <div id="modal-new-form" class="hidden max-h-[65vh] overflow-y-auto sheet-scroll shrink-0 p-4 bg-elevated border-b border-border-subtle space-y-3 text-xs">
+        <div id="modal-new-form-title" class="text-xs font-semibold text-done">建立自訂動作</div>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           <div>
             <label for="custom-ex-name" class="block text-muted mb-1">動作名稱</label>
@@ -1239,7 +1241,7 @@
   </div>
 
   <!-- FULL-SCREEN REST-DONE OVERLAY -->
-  <button id="rest-done-overlay" type="button" aria-label="休息結束，輕點返回" class="hidden fixed inset-0 z-[100] w-full bg-canvas/92 backdrop-blur-md flex-col items-center justify-center text-center px-6 cursor-pointer select-none border-0">
+  <button id="rest-done-overlay" type="button" aria-label="休息結束，輕點返回" class="hidden fixed inset-0 z-[100] w-full bg-canvas/95 backdrop-blur-md flex-col items-center justify-center text-center px-6 cursor-pointer select-none border-0">
     <span class="w-20 h-20 rounded-full gb-pill-done flex items-center justify-center mb-5 shadow-float">
       <i data-icon="check" data-icon-class="w-10 h-10 text-done"></i>
     </span>

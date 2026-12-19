@@ -4,6 +4,7 @@ import {
   calcExerciseVolume,
   calcLoggedItemVolume,
   escapeHtml,
+  extractRoutineDesc,
   formatSetRowsSummary,
   getBaseExerciseName,
   getLoggedItemBestMetrics,
@@ -393,8 +394,34 @@ export function initRecordsModule(ctx) {
     renderVolumeExerciseChart(chronoLogs);
   }
 
-  function formatHistoryTitleHtml(rawTitle) {
-    const t = String(rawTitle || "").trim();
+  function formatHistoryTitleHtml(log) {
+    if (log && typeof log === "object") {
+      if (log.routineName) {
+        const name = String(log.routineName).trim();
+        const note =
+          log.routineNote !== undefined
+            ? String(log.routineNote || "").trim()
+            : extractRoutineDesc(name, log.title);
+        return (
+          `<span class="text-accent font-bold">${escapeHtml(name)}</span>` +
+          (note ? `<span class="text-muted font-normal text-xs ml-2">${escapeHtml(note)}</span>` : "")
+        );
+      }
+      const t = String(log.title || "").trim();
+      if (!t) return "";
+      const match = t.match(/^([^：:·]+?)\s*[：:·]\s*(.+)$/);
+      if (match) {
+        return `<span class="text-accent font-bold">${escapeHtml(match[1].trim())}</span><span class="text-muted font-normal text-xs ml-2">${escapeHtml(match[2].trim())}</span>`;
+      }
+      if (log.dayKey) {
+        const r = (state.routines || []).find((c) => c.key === log.dayKey);
+        if (r && r.short && r.short.trim().toLowerCase() !== t.toLowerCase()) {
+          return `<span class="text-accent font-bold">${escapeHtml(r.short.trim())}</span><span class="text-muted font-normal text-xs ml-2">${escapeHtml(t)}</span>`;
+        }
+      }
+      return `<span class="text-accent font-bold">${escapeHtml(t)}</span>`;
+    }
+    const t = String(log || "").trim();
     if (!t) return "";
     const match = t.match(/^([^：:·]+?)\s*[：:·]\s*(.+)$/);
     if (match) {
@@ -415,7 +442,12 @@ export function initRecordsModule(ctx) {
       .filter((log) => isDateInPeriod(log.date, activeStrengthPeriod, customStartDate, customEndDate))
       .filter((log) => {
         if (!q) return true;
-        if ((log.date && log.date.toLowerCase().includes(q)) || (log.title && log.title.toLowerCase().includes(q))) return true;
+        if (
+          (log.date && log.date.toLowerCase().includes(q)) ||
+          (log.title && log.title.toLowerCase().includes(q)) ||
+          (log.routineName && log.routineName.toLowerCase().includes(q)) ||
+          (log.routineNote && log.routineNote.toLowerCase().includes(q))
+        ) return true;
         return (log.items || []).some(
           (i) => (i.name && i.name.toLowerCase().includes(q)) || (i.note && i.note.toLowerCase().includes(q))
         );
@@ -446,7 +478,7 @@ export function initRecordsModule(ctx) {
                     ${log.durationText ? `<span class="px-2.5 py-0.5 rounded-full gb-pill-done text-[10px] font-semibold">${escapeHtml(log.durationText)}</span>` : ""}
                   </div>
                 </div>
-                <div class="text-sm leading-snug">${formatHistoryTitleHtml(log.title)}</div>
+                <div class="text-sm leading-snug">${formatHistoryTitleHtml(log)}</div>
               </div>
               <ul class="text-xs text-ink space-y-1 tabular-nums">
                 ${(log.items || [])
@@ -630,6 +662,10 @@ export function initRecordsModule(ctx) {
               volumeKg: v.kgVol
             };
           });
+          if (state.workoutLogs[realIdx].title !== historyDraft.title) {
+            delete historyDraft.routineName;
+            delete historyDraft.routineNote;
+          }
           state.workoutLogs[realIdx] = JSON.parse(JSON.stringify(historyDraft));
           safeSaveStorage(STORAGE_KEYS.workoutLogs, state.workoutLogs);
         }

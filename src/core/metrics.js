@@ -300,3 +300,21 @@ export function formatSetRowsSummary(it) {
   }
   return `${it.weight} ${it.unit || "kg"} × ${it.reps || "-"}`;
 }
+
+export function extractRoutineDesc(short, rawTitle) {
+  const s = String(short || "").trim();
+  const t = String(rawTitle || "").trim();
+  if (!t) return "";
+  if (!s) return t;
+  const escShort = s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const stripped = t.replace(new RegExp("^" + escShort + "(?:\\s*Day)?\\s*[：:·\\-—]?\\s*", "i"), "").trim();
+  if (!stripped || stripped.toLowerCase() === s.toLowerCase()) return "";
+  return stripped;
+}
+
+export function buildRoutineFullTitle(short, rawTitle) {
+  const s = String(short || "").trim();
+  const desc = extractRoutineDesc(s, rawTitle);
+  if (s && desc) return `${s}：${desc}`;
+  return s || desc;
+}
